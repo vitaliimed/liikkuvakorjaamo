@@ -32,10 +32,11 @@ const assert = require('node:assert/strict');
       assert.equal(await page.locator('h1').count(),1);
       for (const width of [320,375,390,430,768,1024,1280,1366,1440,1920]) {
         await page.setViewportSize({width,height:850});
-        if(width>=1024) {
+        {
           const form=await page.locator('.hero-form').boundingBox();
           const copy=await page.locator('.hero-copy').boundingBox();
-          assert(form.x>=copy.x+copy.width-1,'desktop order '+width);
+          if(width<=1000) assert(form.y>=copy.y+copy.height-1,"mobile order "+width);
+          else assert(form.x>=copy.x+copy.width-1,'desktop order '+width);
         }
         const wide = await page.evaluate(() => {
           if (document.documentElement.scrollWidth <= innerWidth+1) return [];

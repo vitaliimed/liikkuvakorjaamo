@@ -617,11 +617,7 @@
       box-shadow: 0 12px 28px rgba(234, 88, 12, 0.22);
     }
 
-    .liikkuva-consent-btn-secondary {
-      background: #eeeee6;
-      color: #202c29;
-    }
-
+    .liikkuva-consent-btn-secondary,
     .liikkuva-consent-btn-ghost {
       background: #ffffff;
       border: 1px solid #dfe2d8;

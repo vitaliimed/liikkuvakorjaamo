@@ -194,7 +194,7 @@
   
   {{end}}
   {{end}}
-{{if .EnableConsentMode}}<script src="/static/js/consent.js?v=20261126-unlock" defer></script>{{end}}{{if .BundledLandingCSS}}<link rel="stylesheet" href="/static/css/landing-release.css?v=20261126-2">{{end}}<script src="/static/js/surface.js?v=20261112" defer></script>{{if not .ServicePage}}<link rel="alternate" hreflang="x-default" href="https://liikkuvakorjaamo.fi/">{{end}}
+{{if .EnableConsentMode}}<script src="/static/js/consent.js?v=20261129" defer></script>{{end}}{{if .BundledLandingCSS}}<link rel="stylesheet" href="/static/css/landing-release.css?v=20261126-2">{{end}}<script src="/static/js/surface.js?v=20261112" defer></script>{{if not .ServicePage}}<link rel="alternate" hreflang="x-default" href="https://liikkuvakorjaamo.fi/">{{end}}
 {{if and .ServicePage .ServicePage.Image}}<meta property="og:image" content="{{.ServicePage.SocialImageURL}}"><meta property="og:image:alt" content="{{.ServicePage.ImageAlt}}">{{else}}<meta property="og:image" content="https://liikkuvakorjaamo.fi/static/img/logo-white.png?v=20261112-share">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1600">
@@ -231,6 +231,10 @@
 
 <main id="main">
  <section class="hero"><div class="container hero-layout">
+  <div class="hero-copy"><p class="eyebrow">{{.Content.Hero.Badge}}<span class="status-dot"></span></p><h1>{{.Content.Hero.Title}}</h1><p class="hero-description">{{.Content.Hero.Subtitle}}</p>
+   <div class="hero-actions"><a class="btn btn-orange" href="#lead-form">{{.Content.Hero.PrimaryCTA}}<svg class="icon"><use href="#arrow"></use></svg></a><a class="text-link" href="#services">{{.Content.Hero.SecondaryCTA}}<span>↗</span></a></div>
+   <ul class="hero-points">{{range .Content.Hero.Points}}<li><svg class="icon"><use href="#check"></use></svg>{{.}}</li>{{end}}</ul>
+  </div>
   <div class="hero-form" id="lead-form">
 <div class="request-card hero-request-card"><div class="request-card-heading"><span class="eyebrow">FREE TO SEND</span><h3>{{.Content.Form.Title}}</h3><p>{{.Content.Form.Intro}}</p></div>
 <form autocomplete="on" id="leadForm" action="/lead" method="post" enctype="multipart/form-data" data-success-message="{{.Content.Form.SuccessMessage}}" data-error-message="{{.Content.Form.ErrorMessage}}" data-submit-loading-text="{{.Content.Form.SubmitLoadingText}}" data-name-required="{{.Content.Form.NameRequiredMessage}}" data-contact-required="{{.Content.Form.ContactRequiredMessage}}" data-phone-invalid="{{.Content.Form.PhoneInvalidMessage}}" data-email-invalid="{{.Content.Form.EmailInvalidMessage}}" data-registration-invalid="{{.Content.Form.RegistrationInvalidMessage}}" data-photos-too-many="{{.Content.Form.PhotosTooManyMessage}}" data-photos-type="{{.Content.Form.PhotosTypeMessage}}" data-photos-size="{{.Content.Form.PhotosSizeMessage}}" data-geo-unsupported="{{.Content.Form.GeoUnsupportedMessage}}" data-geo-loading="{{.Content.Form.GeoLoadingText}}" data-geo-added="{{.Content.Form.GeoAddedText}}" data-geo-failed="{{.Content.Form.GeoFailedMessage}}" data-map-pick-first="{{.Content.Form.MapPickFirstMessage}}" data-map-point-added="{{.Content.Form.MapPointAddedText}}" data-reverse-geocode-failed="{{.Content.Form.ReverseGeocodeFailedMessage}}" data-network-error="{{.Content.Form.NetworkErrorMessage}}" data-lang="{{.Lang}}">
@@ -316,10 +320,6 @@
 <p class="form-privacy">We use your details to handle your service request. <a href="/privacy?lang=en">Privacy</a></p></div>
   </div>
 
-  <div class="hero-copy"><p class="eyebrow">{{.Content.Hero.Badge}}<span class="status-dot"></span></p><h1>{{.Content.Hero.Title}}</h1><p class="hero-description">{{.Content.Hero.Subtitle}}</p>
-   <div class="hero-actions"><a class="btn btn-orange" href="#lead-form">{{.Content.Hero.PrimaryCTA}}<svg class="icon"><use href="#arrow"></use></svg></a><a class="text-link" href="#services">{{.Content.Hero.SecondaryCTA}}<span>↗</span></a></div>
-   <ul class="hero-points">{{range .Content.Hero.Points}}<li><svg class="icon"><use href="#check"></use></svg>{{.}}</li>{{end}}</ul>
-  </div>
   <figure class="hero-visual"><div class="hero-image-wrap" style="{{.HeroStyleVars}}"><img class="hero-photo" style="{{.HeroSceneImageStyle}}" src="{{.Content.Hero.BackgroundURL}}" {{if .ResponsiveHero}}srcset="/static/img/landing-v2/hero-480.webp 480w, /static/img/landing-v2/hero-640.webp 640w, /static/img/landing-v2/hero-960.webp 960w, /static/img/landing-v2/hero-1536.webp 1536w" sizes="100vw"{{end}} width="1536" height="1024" alt="{{if and .ServicePage .ServicePage.ImageAlt}}{{.ServicePage.ImageAlt}}{{else}}Illustration: car diagnostics in a driveway{{end}}" fetchpriority="high"><div class="hero-scene-shade"></div>{{if .Content.Hero.PersonDesktopURL}}<div class="hero-person-layer" style="{{.HeroPersonLayerStyle}}"><img src="{{.Content.Hero.PersonDesktopURL}}" alt="{{.Content.Hero.PersonAlt}}" style="{{.HeroPersonImageStyle}}"></div>{{end}}</div>
    <div class="hero-visual-top"><svg class="icon"><use href="#pin"></use></svg> UUSIMAA</div>
    <div class="visit-tag"><span class="visit-tag-icon"><svg class="icon"><use href="#car-icon"></use></svg></span><span><small>MECHANIC VISIT · FROM</small><strong>{visit} €</strong></span><span class="visit-tag-note">To your car.</span></div>
@@ -420,6 +420,10 @@ Helsinki, Espoo, Vantaa &amp; Uusimaa.</p></div><div class="footer-contacts">{{i
 
 <main id="main">
  <section class="hero"><div class="container hero-layout">
+  <div class="hero-copy"><p class="eyebrow">{{.Content.Hero.Badge}}<span class="status-dot"></span></p><h1>{{.Content.Hero.Title}}</h1><p class="hero-description">{{.Content.Hero.Subtitle}}</p>
+   <div class="hero-actions"><a class="btn btn-orange" href="#lead-form">{{.Content.Hero.PrimaryCTA}}<svg class="icon"><use href="#arrow"></use></svg></a><a class="text-link" href="#services">{{.Content.Hero.SecondaryCTA}}<span>↗</span></a></div>
+   <ul class="hero-points">{{range .Content.Hero.Points}}<li><svg class="icon"><use href="#check"></use></svg>{{.}}</li>{{end}}</ul>
+  </div>
   <div class="hero-form" id="lead-form">
 <div class="request-card hero-request-card"><div class="request-card-heading"><span class="eyebrow">MAKSUTON YHTEYDENOTTO</span><h3>{{.Content.Form.Title}}</h3><p>{{.Content.Form.Intro}}</p></div>
 <form autocomplete="on" id="leadForm" action="/lead" method="post" enctype="multipart/form-data" data-success-message="{{.Content.Form.SuccessMessage}}" data-error-message="{{.Content.Form.ErrorMessage}}" data-submit-loading-text="{{.Content.Form.SubmitLoadingText}}" data-name-required="{{.Content.Form.NameRequiredMessage}}" data-contact-required="{{.Content.Form.ContactRequiredMessage}}" data-phone-invalid="{{.Content.Form.PhoneInvalidMessage}}" data-email-invalid="{{.Content.Form.EmailInvalidMessage}}" data-registration-invalid="{{.Content.Form.RegistrationInvalidMessage}}" data-photos-too-many="{{.Content.Form.PhotosTooManyMessage}}" data-photos-type="{{.Content.Form.PhotosTypeMessage}}" data-photos-size="{{.Content.Form.PhotosSizeMessage}}" data-geo-unsupported="{{.Content.Form.GeoUnsupportedMessage}}" data-geo-loading="{{.Content.Form.GeoLoadingText}}" data-geo-added="{{.Content.Form.GeoAddedText}}" data-geo-failed="{{.Content.Form.GeoFailedMessage}}" data-map-pick-first="{{.Content.Form.MapPickFirstMessage}}" data-map-point-added="{{.Content.Form.MapPointAddedText}}" data-reverse-geocode-failed="{{.Content.Form.ReverseGeocodeFailedMessage}}" data-network-error="{{.Content.Form.NetworkErrorMessage}}" data-lang="{{.Lang}}">
@@ -505,10 +509,6 @@ Helsinki, Espoo, Vantaa &amp; Uusimaa.</p></div><div class="footer-contacts">{{i
 <p class="form-privacy">Käsittelemme tietojasi palvelupyynnön hoitamista varten. <a href="/privacy?lang=fi">Tietosuoja</a></p></div>
   </div>
 
-  <div class="hero-copy"><p class="eyebrow">{{.Content.Hero.Badge}}<span class="status-dot"></span></p><h1>{{.Content.Hero.Title}}</h1><p class="hero-description">{{.Content.Hero.Subtitle}}</p>
-   <div class="hero-actions"><a class="btn btn-orange" href="#lead-form">{{.Content.Hero.PrimaryCTA}}<svg class="icon"><use href="#arrow"></use></svg></a><a class="text-link" href="#services">{{.Content.Hero.SecondaryCTA}}<span>↗</span></a></div>
-   <ul class="hero-points">{{range .Content.Hero.Points}}<li><svg class="icon"><use href="#check"></use></svg>{{.}}</li>{{end}}</ul>
-  </div>
   <figure class="hero-visual"><div class="hero-image-wrap" style="{{.HeroStyleVars}}"><img class="hero-photo" style="{{.HeroSceneImageStyle}}" src="{{.Content.Hero.BackgroundURL}}" {{if .ResponsiveHero}}srcset="/static/img/landing-v2/hero-480.webp 480w, /static/img/landing-v2/hero-640.webp 640w, /static/img/landing-v2/hero-960.webp 960w, /static/img/landing-v2/hero-1536.webp 1536w" sizes="100vw"{{end}} width="1536" height="1024" alt="{{if and .ServicePage .ServicePage.ImageAlt}}{{.ServicePage.ImageAlt}}{{else}}Havainnekuva: autodiagnostiikka kotipihassa{{end}}" fetchpriority="high"><div class="hero-scene-shade"></div>{{if .Content.Hero.PersonDesktopURL}}<div class="hero-person-layer" style="{{.HeroPersonLayerStyle}}"><img src="{{.Content.Hero.PersonDesktopURL}}" alt="{{.Content.Hero.PersonAlt}}" style="{{.HeroPersonImageStyle}}"></div>{{end}}</div>
    <div class="hero-visual-top"><svg class="icon"><use href="#pin"></use></svg> UUSIMAA</div>
    <div class="visit-tag"><span class="visit-tag-icon"><svg class="icon"><use href="#car-icon"></use></svg></span><span><small>MEKAANIKON KÄYNTI · ALKAEN</small><strong>{visit} €</strong></span><span class="visit-tag-note">Autosi luokse.</span></div>
