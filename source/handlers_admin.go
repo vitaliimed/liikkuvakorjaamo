@@ -436,6 +436,18 @@ func (h *AdminHandler) Save(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Укажите корректную цену выезда и диагностики (1–2000 €). Настройки не сохранены.", http.StatusBadRequest)
 		return
 	}
+	unlockFee := -1
+	if r.Form.Has("UnlockFromEUR") {
+		unlockFee = 0
+		if raw := strings.TrimSpace(r.FormValue("UnlockFromEUR")); raw != "" {
+			var err error
+			unlockFee, err = strconv.Atoi(raw)
+			if err != nil || unlockFee < 1 {
+				http.Error(w, "Укажите положительную цену вскрытия в евро или оставьте поле пустым.", 400)
+				return
+			}
+		}
+	}
 	settings := SiteSettings{
 		Revision:                  revision,
         DraftsInitialized: r.FormValue("landing_editor_version")=="2",
@@ -443,6 +455,7 @@ func (h *AdminHandler) Save(w http.ResponseWriter, r *http.Request) {
         ExitTitleFI: strings.TrimSpace(r.FormValue("exit_title_fi")),
         ExitTitleEN: strings.TrimSpace(r.FormValue("exit_title_en")),
         ExitDate: strings.TrimSpace(r.FormValue("exit_date")),
+		UnlockFromEUR:             unlockFee,
 		ProVisitEUR:               visitFee,
 		ProDiagnosticEUR:          diagnosticFee,
 		ProFontSize:               liikkuvaInt(r.FormValue("ProFontSize"), 18, 16, 22),

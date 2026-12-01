@@ -58,6 +58,7 @@ func saveSiteSettings(ctx context.Context, cfg Config, settings SiteSettings) er
 			return SiteSettings{}, errSiteSettingsConflict
 		}
 		next := settings
+		if next.UnlockFromEUR < 0 { next.UnlockFromEUR = current.UnlockFromEUR }
         if !next.DraftsInitialized && current.DraftsInitialized {
             return SiteSettings{},errSiteSettingsConflict
         }

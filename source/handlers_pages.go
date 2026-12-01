@@ -2,6 +2,7 @@ package main
 
 import (
 	"html/template"
+ "strconv"
 	"log"
 	"net/http"
 	"os"
@@ -259,6 +260,16 @@ func (h *PageHandler) serveLanding(w http.ResponseWriter, r *http.Request, lang 
         var found bool
         for _,page:=range serviceCatalog(settings) {
             if (preview || page.Published) && page.Path==path { configureServicePage(&data,page,page.Path)
+                if path == "/palvelut/auton-oven-avaus" || path == "/en/services/car-door-unlocking" {
+                    quote := "Hinta pyynnöstä"
+                    if lang == "en" { quote = "Request a quote" }
+                    if settings.UnlockFromEUR > 0 {
+                        amount := strconv.Itoa(settings.UnlockFromEUR)
+                        quote = "Auton oven avaus ja käynti alk. " + amount + " € (sis. verot)"
+                        if lang == "en" { quote = "Unlocking including call-out from €" + amount + " (tax included)" }
+                    }
+                    data.Content.Hero.Points = []string{quote}
+                }
                 for _,other:=range serviceCatalog(settings) {
                     if other.Path==page.TranslationPath && other.TranslationPath==page.Path && other.Language!=page.Language && other.Published && !other.NoIndex && !page.NoIndex {
                         data.HasTranslation=true

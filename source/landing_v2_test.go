@@ -12,7 +12,7 @@ import (
 func TestServiceLandingUsesSameLeadFlow(t *testing.T) {
 	cfg := Config{SiteURL: "https://liikkuvakorjaamo.fi", SettingsStore: seoSettingsStore{SiteSettings{}}}
 	handler := liikkuvaPro(cfg, liikkuvaSecurity(cfg, nil))
-	for path := range servicePages {
+	for path, page := range servicePages {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", cfg.SiteURL+path, nil))
 		html := w.Body.String()
@@ -21,7 +21,13 @@ func TestServiceLandingUsesSameLeadFlow(t *testing.T) {
 				t.Fatalf("%s missing %s (HTTP %d)", path, part, w.Code)
 			}
 		}
-		if strings.Contains(html, `hreflang="en"`) {
+		if page.TranslationPath != "" {
+			translated := servicePages[page.TranslationPath]
+			want := `hreflang="` + translated.Language + `" href="` + cfg.SiteURL + page.TranslationPath + `"`
+			if translated.TranslationPath != path || !strings.Contains(html, want) {
+				t.Fatalf("%s missing reciprocal translation %s", path, want)
+			}
+		} else if strings.Contains(html, `hreflang="en"`) {
 			t.Fatalf("%s advertises an unrelated translation", path)
 		}
 	}

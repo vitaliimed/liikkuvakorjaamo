@@ -334,6 +334,12 @@ func (s *Server) whatsAppInbox(w http.ResponseWriter, r *http.Request, u User) {
 		if e = jd.DataTo(&j); e != nil {
 			return e
 		}
+		switch normalizedWAPhone(rec.BusinessNumber) {
+		case "358408702429":
+			if j.Brand != "liikkuva" { return errors.New("Выберите заказ Liikkuva для этого номера") }
+		case "358413606032":
+			if j.Brand != "autohelp" { return errors.New("Выберите заказ AutoHelp для этого номера") }
+		}
 		if rec.Peer == "" || normalizedWAPhone(j.Phone) != rec.Peer {
 			return errors.New("Телефон клиента заказа не совпадает; проверьте контакт")
 		}

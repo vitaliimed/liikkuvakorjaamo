@@ -458,6 +458,7 @@ type PrivacyPageData struct {
 }
 
 type SiteSettings struct {
+ UnlockFromEUR int
  ExitEnabled bool
  ExitTitleFI string
  ExitTitleEN string
