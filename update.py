@@ -216,6 +216,17 @@ class Updater:
         self.project_number = self.gc('projects', 'describe', self.project, '--format=value(projectNumber)').stdout.strip()
         self.runtime_account = self.snapshot['spec']['template']['spec'].get('serviceAccountName') or self.project_number + '-compute@developer.gserviceaccount.com'
         self.updates = {'SITE_URL': DOMAIN}
+        # Optional Meta identifiers are applied to the same candidate revision.
+        wa_keys = ('WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_WABA_ID',
+                   'LIIKKUVA_WHATSAPP_PHONE_NUMBER_ID', 'LIIKKUVA_WHATSAPP_WABA_ID')
+        wa_ids = {key: os.environ.get(key, '').strip() for key in wa_keys}
+        if any(wa_ids.values()):
+            if not all(value.isascii() and value.isdigit() for value in wa_ids.values()):
+                raise UpdateError('Для двух номеров WhatsApp укажите четыре числовых ID из Meta.')
+            if wa_ids[wa_keys[0]] == wa_ids[wa_keys[2]]:
+                raise UpdateError('Для брендов нужны разные Phone Number ID.')
+            self.updates.update(wa_ids)
+            self.updates['WHATSAPP_BUSINESS_NUMBER'] = '+358413606032'
         if not self.entries.get('ADMIN_RECOVERY_EMAIL', {}).get('value'):
             self.updates['ADMIN_RECOVERY_EMAIL'] = 'medynikv@gmail.com'
         if not self.entries.get('FIRESTORE_PROJECT_ID', {}).get('value'):

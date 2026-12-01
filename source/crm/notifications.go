@@ -19,6 +19,7 @@ import (
 )
 
 type Notice struct {
+	Calendar *calendarNotice `json:"-"`
 	Appointment string    `json:"-"`
 	Expires     time.Time `json:"-"`
 
@@ -144,9 +145,9 @@ func (s *Server) sendPending(ctx context.Context) (int, int, error) {
 			}
 		}
 		chat := ""
-		if n.Target == "owner" {
+		if n.Calendar == nil && n.Target == "owner" {
 			chat = os.Getenv("CRM_OWNER_TELEGRAM_ID")
-		} else {
+		} else if n.Calendar == nil {
 			ud, err := s.Collection("users").Doc(n.Target).Get(ctx)
 			var u User
 			if err == nil && ud.DataTo(&u) == nil && u.Active {
@@ -159,7 +160,11 @@ func (s *Server) sendPending(ctx context.Context) (int, int, error) {
 				return sent, failed, errors.New("Некорректная клавиатура уведомления")
 			}
 		}
-		e = telegramKeyboard(ctx, chat, n.Text, keyboard)
+		if n.Calendar != nil {
+			e = n.Calendar.send(n.Created)
+		} else {
+			e = telegramKeyboard(ctx, chat, n.Text, keyboard)
+		}
 		if e == nil {
 			n.Status = "sent"
 			n.Sent = time.Now()

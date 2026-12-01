@@ -170,7 +170,7 @@ async function showWAInbox(cursor=''){
    const isTest=String(m.external_id||m.message?.id||'').includes('TEST.')||m.peer==='358000000000';
    const statusLabel={'received':'Получено','sent':'Отправлено','delivered':'Доставлено','read':'Прочитано','failed':'Ошибка доставки'}[m.status]||m.status||'';
    return `<article class="wa-message ${outgoing?'wa-outgoing':'wa-incoming'}">
-     <div class="wa-message-head"><strong>+${esc(m.peer)}</strong><div class="wa-badges"><span class="wa-tag">${identity}</span>${isTest?'<span class="wa-tag wa-test">Тест</span>':''}</div></div>
+     <div class="wa-message-head"><strong>+${esc(m.peer)}</strong><div class="wa-badges"><span class="wa-tag">${identity}</span>${m.business_number ? '<span class="wa-tag">'+esc(String(m.business_number).replace(/\D/g,'')==='358408702429'?'Liikkuva · '+m.business_number:'AutoHelp · '+m.business_number)+'</span>' : ''}${isTest?'<span class="wa-tag wa-test">Тест</span>':''}</div></div>
      <div class="wa-meta">${fmt(m.at)} · ${esc(statusLabel)}</div>
      <p class="wa-body">${esc(content)}</p>
      <div class="wa-message-footer">${m.job_id?'<span class="wa-linked">Привязано к заказу</span>':`<button data-bindwa="${esc(m.id)}">Привязать к заказу</button>`}</div>

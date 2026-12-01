@@ -6,6 +6,7 @@ import (
 	"html"
 
 	"net/mail"
+	"net/url"
 
 	"strings"
 )
@@ -295,6 +296,12 @@ func sendLeadConfirmationEmail(cfg Config, lead Lead) error {
 	if strings.TrimSpace(lead.Email) == "" {
 		return fmt.Errorf("client email is empty")
 	}
+	page, _ := url.Parse(lead.PageURL)
+	if page != nil && (page.Path == "/palvelut/auton-oven-avaus" || page.Path == "/en/services/car-door-unlocking") {
+		body := unlockingAcknowledgement(lead)
+		title := buildLeadConfirmationSubject(lead.Language)
+		return sendSMTPMail(cfg, lead.Email, title, body, buildBrandedActionEmailHTML(cfg, lead, title, "<p>"+nl2br(html.EscapeString(body))+"</p>", "", ""))
+	}
 	// Prices are snapshotted when the form is submitted. Never substitute
 	// compiled-in defaults for a missing snapshot: those may be stale after
 	// the owner edits the price in the admin panel.
@@ -466,4 +473,11 @@ func optionalPlateBlockHTML(value, lang string) string {
 
 func nl2br(value string) string {
 	return strings.ReplaceAll(value, "\n", "<br>")
+}
+
+func unlockingAcknowledgement(lead Lead) string {
+	if lead.Language == "fi" {
+		return "Kiitos auton oven avauspyynnöstä. Asiakaspalvelumme ottaa sinuun yhteyttä hinnan ja ajan sopimiseksi. Tämä viesti ei vahvista maksullista tilausta.\n\nOmistajan tai haltijan valtuutus – täytä vastauksena tähän viestiin:\nNimi: ____\nOlen omistaja / haltija / edustaja: ____\nRekisterinumero: " + lead.Car + "\nPaikka ja päivämäärä: ____\nValtuutan Liikkuva Auto Korjaamon avaamaan yllä mainitun auton sovittuna ajankohtana. Jos toimin edustajana, esitän omistajan tai haltijan valtuutuksen.\nNimenselvennys: ____\n\nNäytä henkilötodistus ja selvitys hallintaoikeudesta mekaanikolle ennen avausta. Älä lähetä henkilötunnusta tai henkilötodistuksen kuvaa sähköpostitse."
+	}
+	return "Thank you for your vehicle unlocking enquiry. Our team will contact you to agree on the price and time. This email does not confirm a paid booking.\n\nOwner or keeper authorisation – complete this form in your reply:\nName: ____\nCapacity (owner / keeper / representative): ____\nRegistration: " + lead.Car + "\nPlace and date: ____\nI authorise Liikkuva Auto Korjaamo to open this vehicle at the agreed appointment. If acting as a representative I will present the owner’s or keeper’s authorisation.\nSigned name: ____\n\nShow identification and evidence of your right to access the vehicle before work starts. Do not email an identity number or ID copy."
 }

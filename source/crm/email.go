@@ -26,6 +26,7 @@ import (
 )
 
 type Email struct {
+	Calendar *calendarNotice `json:"-" firestore:"-"`
 	ResetURL  string    `json:"-"`
 	Language  string    `json:"language,omitempty"`
 	ID        string    `json:"id"`
@@ -86,7 +87,11 @@ func renderMail(e Email, reply string) []byte {
 	var body bytes.Buffer
 	m := multipart.NewWriter(&body)
 	fmt.Fprintf(&out, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", m.Boundary())
-	for _, p := range []struct{ kind, text string }{{"text/plain", e.Body}, {"text/html", brandedEmailHTML(e)}} {
+	parts := []struct{ kind, text string }{{"text/plain", e.Body}, {"text/html", brandedEmailHTML(e)}}
+	if e.Calendar != nil {
+		parts = append(parts, struct{ kind, text string }{"text/calendar; method=" + e.Calendar.Method, e.Calendar.ics(e.From, e.Created)})
+	}
+	for _, p := range parts {
 		w, _ := m.CreatePart(textproto.MIMEHeader{"Content-Type": {p.kind + "; charset=utf-8"}, "Content-Transfer-Encoding": {"base64"}})
 		data := base64.StdEncoding.EncodeToString([]byte(p.text))
 		for len(data) > 76 {

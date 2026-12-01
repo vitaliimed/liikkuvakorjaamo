@@ -75,7 +75,7 @@ func (h *PageHandler) Sitemap(w http.ResponseWriter, r *http.Request) {
     settings,err:=loadSiteSettings(r.Context(),h.cfg)
     if err!=nil {http.Error(w,"Sitemap temporarily unavailable",503);return}
     var entries strings.Builder
-    for _,p:=range settings.ServicePages {
+    for _,p:=range serviceCatalog(settings) {
         if p.NoIndex || (p.CanonicalPath!="" && p.CanonicalPath!=p.Path) {
             content=strings.Replace(content,"<url><loc>https://"+liikkuvaDomain+p.Path+"</loc></url>","",1)
             continue
@@ -244,7 +244,7 @@ func (h *PageHandler) serveLanding(w http.ResponseWriter, r *http.Request, lang 
 		Content: content,
 	}
 
-	for _,p:=range settings.ServicePages {if p.Published && p.Language==lang && extraServicePath.MatchString(p.Path) && p.Path!=r.URL.Path {data.ExtraServiceLinks=append(data.ExtraServiceLinks,p)}}
+	for _,p:=range serviceCatalog(settings) {if p.Published && p.Language==lang && extraServicePath.MatchString(p.Path) && p.Path!=r.URL.Path {data.ExtraServiceLinks=append(data.ExtraServiceLinks,p)}}
     if settings.ExitEnabled {
         data.ExitUntil = campaignDeadline(settings.ExitDate)
         if data.ExitUntil > time.Now().Unix() {

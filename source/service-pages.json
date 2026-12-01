@@ -178,5 +178,69 @@
     ],
     "Language": "fi",
     "Published": true
+  },
+  "/palvelut/auton-oven-avaus": {
+    "Language": "fi",
+    "Published": true,
+    "TranslationPath": "/en/services/car-door-unlocking",
+    "Title": "Auton oven avaus | Helsinki, Espoo ja Vantaa",
+    "Description": "Avaimet jäivät lukittuun autoon? Pyydä auton oven avausta pääkaupunkiseudulla. Vahvistamme hinnan, saatavuuden ja oikeuden avaukseen ennen työtä.",
+    "Heading": "Auton oven avaus Helsingissä, Espoossa ja Vantaalla",
+    "Intro": "Jäivätkö avaimet lukittuun autoon? Kerro auton rekisterinumero ja sijainti. Saat vastauksen saatavuudesta ja kokonaishinnasta ennen tilausta.",
+    "CTA": "Pyydä hinta ja aika",
+    "Kind": "service",
+    "Layout": "content links",
+    "HideFAQ": true,
+    "HideReviews": true,
+    "Blocks": [
+      {
+        "Title": "Miten avauspyyntö etenee?",
+        "Text": "Lähetä yhteystiedot ja auton sijainti. Saat sähköpostitse lomakkeen valtuutusta varten. Yhteydenottopyyntö on maksuton. Käynnistä sovitaan erikseen."
+      },
+      {
+        "Title": "Kuka voi tilata avauksen?",
+        "Text": "Pyydämme voimassa olevan henkilötodistuksen sekä selvityksen oikeudesta käyttää autoa. Jos toimit omistajan puolesta, tarvitsemme hänen valtuutuksensa. Vuokra- ja yritysautojen kohdalla varmistamme luvan vuokraamolta tai yritykseltä. Älä lähetä henkilötodistuksen kuvaa sähköpostitse."
+      },
+      {
+        "Title": "Auton oven avauksen hinta",
+        "Text": "Pyydä tarjous. Vahvistamme kokonaishinnan tai laskentaperusteen, käyntimaksun ja mahdolliset lisät ennen tilausta. Lisätyöt hyväksytään erikseen."
+      },
+      {
+        "Title": "Jos autossa on ihminen tai eläin välittömässä vaarassa",
+        "Text": "Soita heti numeroon 112. Älä jää odottamaan vastausta lomakkeeseen."
+      }
+    ]
+  },
+  "/en/services/car-door-unlocking": {
+    "Language": "en",
+    "Published": true,
+    "TranslationPath": "/palvelut/auton-oven-avaus",
+    "Title": "Car door unlocking | Helsinki, Espoo and Vantaa",
+    "Description": "Locked your keys in the car? Request vehicle unlocking in Helsinki, Espoo or Vantaa. We confirm availability, price and authority to access the car.",
+    "Heading": "Car door unlocking in Helsinki, Espoo and Vantaa",
+    "Intro": "Tell us the registration number and where the locked car is parked. We will confirm availability and the total price before you book.",
+    "CTA": "Request price and availability",
+    "Kind": "service",
+    "Layout": "content links",
+    "HideFAQ": true,
+    "HideReviews": true,
+    "Blocks": [
+      {
+        "Title": "Request a visit",
+        "Text": "Submit your contact details and location. We email an authorisation form and contact you to agree on the visit. The enquiry is free."
+      },
+      {
+        "Title": "Who can authorise access?",
+        "Text": "Show identification and evidence that you are entitled to use the vehicle. Representatives need authorisation from the owner. For rental or company cars we verify permission with the rental company or employer. Please do not email ID copies."
+      },
+      {
+        "Title": "Unlocking price",
+        "Text": "Request a quote. We confirm the total price or calculation method, call-out charge and any supplements before booking. Additional work requires separate approval."
+      },
+      {
+        "Title": "Immediate danger",
+        "Text": "If a person or animal is in immediate danger, call 112 immediately."
+      }
+    ]
   }
 }
