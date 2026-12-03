@@ -16,6 +16,7 @@ import (
 )
 
 type MechanicReport struct {
+ Outcome string `json:"outcome,omitempty"`
 	ID            string        `json:"id"`
 	JobID         string        `json:"job_id"`
 	Actor         string        `json:"actor"`
@@ -151,15 +152,15 @@ func advanceReport(b BotSession, text string) (BotSession, string, [][]string, b
 		b.Step = "items"
 		return b, "Позиция добавлена", [][]string{{"Добавить позицию", "Далее к расходам"}}, false, nil
 	case "expenses":
-		if text == "Добавить расход" {
+		if text == "Добавить расход" || strings.EqualFold(strings.TrimSpace(text), "да") {
 			b.Step = "expense_title"
 			return b, "На что потрачено?", nil, false, nil
 		}
-		if text != "Нет расходов" && text != "К итогу" {
+		if text != "Нет расходов" && text != "К итогу" && !strings.EqualFold(strings.TrimSpace(text), "нет") {
 			return bad("Выберите действие кнопкой")
 		}
 		b.Step = "summary"
-		return b, reportSummary(b.Draft), [][]string{{"Отправить отчёт", "Изменить"}, {"Отмена"}}, false, nil
+		return b, reportSummary(b.Draft), [][]string{{"Работа завершена", "Работа продолжается"}, {"Изменить", "Отмена"}}, false, nil
 	case "expense_title":
 		if strings.TrimSpace(text) == "" || len(text) > 200 {
 			return bad("Название до 200 символов")
@@ -192,7 +193,7 @@ func advanceReport(b BotSession, text string) (BotSession, string, [][]string, b
 			b.Step = "problem"
 			return b, "Проблема: " + b.Draft.Problem, [][]string{{"Оставить проблему"}}, false, nil
 		}
-		if text != "Отправить отчёт" {
+		if text == "Работа завершена" { b.Draft.Outcome="success" } else if text == "Работа продолжается" {b.Draft.Outcome="ongoing"} else if text != "Отправить отчёт" {
 			return bad("Проверьте итог и выберите действие")
 		}
 		return b, "Отчёт отправлен владельцу. Деньги будут учтены после подтверждения.", botMenu, true, nil
@@ -332,6 +333,7 @@ func (s *Server) handleBotReport(ctx context.Context, u User, updateID int64, te
 			if e != nil {
 				reply = e.Error() + "\nПовторите ввод или нажмите Отмена."
 				keyboard = [][]string{{"Отмена"}}
+                if b.Step == "expenses" { keyboard = [][]string{{"Добавить расход", "Нет расходов"}, {"Отмена"}} }
 			} else {
 				b, reply, keyboard, submit = next, msg, k, done
 				if keyboard == nil {
@@ -353,13 +355,26 @@ func (s *Server) handleBotReport(ctx context.Context, u User, updateID int64, te
 			if !u.CanRead(j) {
 				return ErrForbidden
 			}
+			if b.Draft.Outcome=="success" && j.Status!="closed" && j.Status!="cancelled" {
+				if e=removeCompletedBooking(ctx,tx,s,j.ID,j.Mechanic); e!=nil{return e}
+				j.Status="closed"
+				j.Outcome="success"
+				j.Report.Work=b.Draft.Work
+				j.Report.Diagnosis=b.Draft.Problem
+				j.Report.Result="repaired"
+				j.Revision++
+				j.Updated=now
+				if e=tx.Set(d.Ref,j);e!=nil{return e}
+			}
 			b.Draft.Payment.Note = "По отчёту механика"
 			if e = tx.Create(s.Collection("mechanic_reports").Doc(b.Draft.ID), b.Draft); e != nil {
 				return e
 			}
-			if e = tx.Create(s.Collection("outbox").Doc(b.Draft.ID+"-owner"), Notice{Job: j.ID, Target: "owner", Text: "Новый отчёт механика · " + j.Plate + "\n" + reportSummary(b.Draft) + "\n" + s.URL + "/crm/?job=" + j.ID, Status: "pending", Created: now}); e != nil {
+			if e = tx.Create(s.Collection("outbox").Doc(b.Draft.ID+"-owner"), Notice{Job: j.ID, Target: "owner", Text: "Новый отчёт механика · " + j.Plate + "\n" + reportSummary(b.Draft) + "\nПодтвердить и закрыть успешно: /approve " + b.Draft.ID + "\n" + s.URL + "/crm/?job=" + j.ID, Status: "pending", Created: now}); e != nil {
 				return e
 			}
+			reply += "\nДобавьте фото результата в карточку заявки: " + s.URL + "/crm/?job=" + j.ID + "&photo=1"
+			if e = tx.Create(d.Ref.Collection("events").Doc(b.Draft.ID), Event{Actor:u.ID, Type:"mechanic_report_submitted", Text:reportSummary(b.Draft), At:now, Revision:j.Revision}); e != nil {return e}
 			b.Step = ""
 		}
 		encoded, _ := json.Marshal(b)
@@ -416,112 +431,7 @@ func (s *Server) mechanicReports(w http.ResponseWriter, r *http.Request, u User,
 		fail(w, 400, "Некорректное подтверждение")
 		return
 	}
-	err := s.DB.RunTransaction(r.Context(), func(ctx context.Context, tx *firestore.Transaction) error {
-		ref := s.Collection("mechanic_reports").Doc(q.ID)
-		d, e := tx.Get(ref)
-		if e != nil {
-			return e
-		}
-		var x MechanicReport
-		if e = d.DataTo(&x); e != nil {
-			return e
-		}
-		if x.JobID != j.ID {
-			return ErrForbidden
-		}
-		if x.Status != "pending" {
-			if x.Comment == q.Comment && ((q.Decision == "approve" && x.Status == "approved" && x.LinkedPayment == q.PaymentID) || (q.Decision == "revise" && x.Status == "revision_requested")) {
-				return nil
-			}
-			return ErrConflict
-		}
-		jr := s.Collection("jobs").Doc(j.ID)
-		d, e = tx.Get(jr)
-		if e != nil {
-			return e
-		}
-		var current Job
-		if e = d.DataTo(&current); e != nil {
-			return e
-		}
-		lr := s.Collection("ledgers").Doc(j.ID)
-		l := newLedger(current)
-		d, e = tx.Get(lr)
-		if e == nil {
-			if e = readStoredLedger(d, &l); e != nil {
-				return e
-			}
-		} else if status.Code(e) != codes.NotFound {
-			return e
-		}
-		if l.Revision != q.LedgerRevision {
-			return ErrConflict
-		}
-		now := time.Now().UTC()
-		x.Reviewer = u.ID
-		x.Reviewed = now
-		x.Comment = q.Comment
-		if q.Decision == "revise" {
-			if strings.TrimSpace(q.Comment) == "" {
-				return errors.New("Укажите что исправить")
-			}
-			x.Status = "revision_requested"
-		} else {
-			x.Status = "approved"
-			x.LinkedPayment = q.PaymentID
-			if q.PaymentID != "" {
-				found := false
-				for _, entry := range l.Entries {
-					if entry.ID == q.PaymentID && (entry.Kind == "payment" || entry.Kind == "legacy_payment") && entry.Cents == x.Payment.Cents && entry.Participant == x.Payment.Participant {
-						found = true
-					}
-					if entry.Kind == "reverse" && entry.Reverses == q.PaymentID {
-						return errors.New("Этот платёж отменён")
-					}
-				}
-				if !found {
-					return errors.New("Выберите платёж с той же суммой и получателем")
-				}
-				docs, e := tx.Documents(s.Collection("mechanic_reports").Where("JobID", "==", j.ID)).GetAll()
-				if e != nil {
-					return e
-				}
-				for _, d := range docs {
-					var old MechanicReport
-					if e = d.DataTo(&old); e != nil {
-						return e
-					}
-					if old.Status == "approved" && (old.LinkedPayment == q.PaymentID || old.ID+"-payment" == q.PaymentID) {
-						return errors.New("Этот платёж уже связан с другим отчётом")
-					}
-				}
-			} else if x.Payment.Cents > 0 {
-				payment := x.Payment
-				payment.ID = x.ID + "-payment"
-				l, e = applyLedger(l, LedgerRequest{Revision: l.Revision, Entry: payment}, u, current)
-				if e != nil {
-					return e
-				}
-			}
-			for i, expense := range x.Expenses {
-				expense.ID = x.ID + "-expense-" + stringID(i)
-				l, e = applyLedger(l, LedgerRequest{Revision: l.Revision, Entry: expense}, u, current)
-				if e != nil {
-					return e
-				}
-			}
-			if e = tx.Set(lr, l); e != nil {
-				return e
-			}
-		}
-		if e = tx.Set(ref, x); e != nil {
-			return e
-		}
-		if e = tx.Create(jr.Collection("events").NewDoc(), Event{Actor: u.ID, Type: "mechanic_report_" + x.Status, Text: x.Work + "\n" + q.Comment, At: now, Revision: current.Revision}); e != nil {
-			return e
-		}
-		return tx.Create(s.Collection("outbox").Doc(x.ID+"-"+x.Status), Notice{Target: x.Actor, Text: "Отчёт: " + x.Status + "\n" + q.Comment, Status: "pending", Created: now})
-	})
+	err := s.reviewMechanicReport(r.Context(), u, j, q, false)
 	if err != nil {
 		fail(w, 409, err.Error())
 		return
@@ -578,7 +488,7 @@ func botWelcome(u User, base string) string {
 	if u.Manager() {
 		scope = "все доступные заявки"
 	}
-	return "Здравствуйте, " + u.Name + "! Я помощник Liikkuva CRM: показываю заявки и принимаю отчёты.\nВаш кабинет: " + strings.TrimRight(base, "/") + "/crm/\nEmail для входа: " + u.Email + "\nВойдите с паролем сотрудника или используйте восстановление пароля.\n\n1. «Мои заявки» — " + scope + ", новые сверху. На кнопке — автомобиль, клиент и проблема.\n2. Выберите заявку: получите контакты, адрес, описание, стоимость и ссылку на фотографии и историю в CRM. Можно искать номером ABC-123 или 123-ABC.\n3. «Сегодня» — выезды на сегодня.\n4. Для отчёта укажите проблему, выполненные работы, полученную сумму (0, если оплаты не было), способ оплаты и расходы. Детализация суммы необязательна.\n5. Проверьте итог и нажмите «Отправить отчёт». Деньги учитываются после подтверждения владельцем.\n«Мои отправленные отчёты» — проверка статуса. «Отмена» сбрасывает черновик, «Помощь» повторяет инструкцию."
+	return "Здравствуйте, " + u.Name + "! Я помощник Liikkuva CRM: показываю заявки и принимаю отчёты.\nВаш кабинет: " + strings.TrimRight(base, "/") + "/crm/\nEmail для входа: " + u.Email + "\nВойдите с паролем сотрудника или используйте восстановление пароля.\n\n1. «Мои заявки» — " + scope + ", новые сверху. На кнопке — автомобиль, клиент и проблема.\n2. Выберите заявку: получите контакты, адрес, описание, стоимость и ссылку на фотографии и историю в CRM. Можно искать номером ABC-123 или 123-ABC.\n3. «Сегодня» — выезды на сегодня.\n4. Для отчёта укажите проблему, выполненные работы, полученную сумму (0, если оплаты не было), способ оплаты и расходы. Детализация суммы необязательна.\n5. Проверьте итог и выберите «Работа завершена» или «Работа продолжается». Деньги учитываются после подтверждения владельцем.\n«Мои отправленные отчёты» — проверка статуса. «Отмена» сбрасывает черновик, «Помощь» повторяет инструкцию."
 }
 func botShort(s string, n int) string {
 	r := []rune(strings.Join(strings.Fields(s), " "))
@@ -621,4 +531,133 @@ func botJobCard(j Job, base string) string {
 		text += "\nСтоимость работ ещё не определена."
 	}
 	return text
+}
+
+func (s *Server) reviewMechanicReport(ctx context.Context,u User,j Job,q ReviewReportRequest,fromBot bool) error {
+ if !u.Manager(){return ErrForbidden}
+ return s.DB.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		ref := s.Collection("mechanic_reports").Doc(q.ID)
+		d, e := tx.Get(ref)
+		if e != nil {
+			return e
+		}
+		var x MechanicReport
+		if e = d.DataTo(&x); e != nil {
+			return e
+		}
+		if x.JobID != j.ID {
+			return ErrForbidden
+		}
+		if x.Status != "pending" {
+			if x.Comment == q.Comment && ((q.Decision == "approve" && x.Status == "approved" && x.LinkedPayment == q.PaymentID) || (q.Decision == "revise" && x.Status == "revision_requested")) {
+				return nil
+			}
+			return ErrConflict
+		}
+		jr := s.Collection("jobs").Doc(j.ID)
+		d, e = tx.Get(jr)
+		if e != nil {
+			return e
+		}
+		var current Job
+		if e = d.DataTo(&current); e != nil {
+			return e
+		}
+		lr := s.Collection("ledgers").Doc(j.ID)
+		l := newLedger(current)
+		d, e = tx.Get(lr)
+		if e == nil {
+			if e = readStoredLedger(d, &l); e != nil {
+				return e
+			}
+		} else if status.Code(e) != codes.NotFound {
+			return e
+		}
+		if fromBot && q.Decision == "approve" && x.Payment.Cents > 0 {
+            for _,entry := range l.Entries {if (entry.Kind=="payment" || entry.Kind=="legacy_payment") && entry.Cents==x.Payment.Cents && entry.Participant==x.Payment.Participant {return errors.New("Похожий платёж уже внесён. Откройте отчёт в CRM и выберите существующий платёж.")}}
+        }
+        if !fromBot && l.Revision != q.LedgerRevision {
+			return ErrConflict
+		}
+		now := time.Now().UTC()
+		x.Reviewer = u.ID
+		x.Reviewed = now
+		x.Comment = q.Comment
+		if q.Decision == "revise" {
+			if strings.TrimSpace(q.Comment) == "" {
+				return errors.New("Укажите что исправить")
+			}
+			x.Status = "revision_requested"
+		} else {
+			x.Status = "approved"
+			x.LinkedPayment = q.PaymentID
+			if q.PaymentID != "" {
+				found := false
+				for _, entry := range l.Entries {
+					if entry.ID == q.PaymentID && (entry.Kind == "payment" || entry.Kind == "legacy_payment") && entry.Cents == x.Payment.Cents && entry.Participant == x.Payment.Participant {
+						found = true
+					}
+					if entry.Kind == "reverse" && entry.Reverses == q.PaymentID {
+						return errors.New("Этот платёж отменён")
+					}
+				}
+				if !found {
+					return errors.New("Выберите платёж с той же суммой и получателем")
+				}
+				docs, e := tx.Documents(s.Collection("mechanic_reports").Where("JobID", "==", j.ID)).GetAll()
+				if e != nil {
+					return e
+				}
+				for _, d := range docs {
+					var old MechanicReport
+					if e = d.DataTo(&old); e != nil {
+						return e
+					}
+					if old.Status == "approved" && (old.LinkedPayment == q.PaymentID || old.ID+"-payment" == q.PaymentID) {
+						return errors.New("Этот платёж уже связан с другим отчётом")
+					}
+				}
+			} else if x.Payment.Cents > 0 {
+				payment := x.Payment
+				payment.ID = x.ID + "-payment"
+				l, e = applyLedger(l, LedgerRequest{Revision: l.Revision, Entry: payment}, u, current)
+				if e != nil {
+					return e
+				}
+			}
+			for i, expense := range x.Expenses {
+				expense.ID = x.ID + "-expense-" + stringID(i)
+				l, e = applyLedger(l, LedgerRequest{Revision: l.Revision, Entry: expense}, u, current)
+				if e != nil {
+					return e
+				}
+			}
+			if x.Outcome!="ongoing" && current.Status != "closed" && current.Status != "cancelled" {
+				next, err := Apply(current, Action{Kind:"complete", Revision:current.Revision, Outcome:"success", Text:x.Work}, u, now)
+				if err != nil {return err}
+				next.Report.Diagnosis = x.Problem
+				next.Report.Payment = x.Payment.Method
+				next.Report.ReceivedCents = x.Payment.Cents
+				if err := removeCompletedBooking(ctx,tx,s,j.ID,current.Mechanic); err != nil {return err}
+				current = next
+			}
+			if current.Status=="closed" && current.Outcome=="success" {
+				totals:=ledgerTotals(l,now.In(Helsinki).Format("2006-01-02"))
+				current.Report.ReceivedCents=totals.Received-totals.Refunded
+				current.Report.Payment=x.Payment.Method
+				current.Updated=now
+				if e=tx.Set(jr,current);e!=nil{return e}
+			}
+			if e = tx.Set(lr, l); e != nil {
+				return e
+			}
+		}
+		if e = tx.Set(ref, x); e != nil {
+			return e
+		}
+		if e = tx.Create(jr.Collection("events").NewDoc(), Event{Actor: u.ID, Type: "mechanic_report_" + x.Status, Text: x.Work + "\n" + q.Comment, At: now, Revision: current.Revision}); e != nil {
+			return e
+		}
+		return tx.Create(s.Collection("outbox").Doc(x.ID+"-"+x.Status), Notice{Target: x.Actor, Text: "Отчёт: " + x.Status + "\n" + q.Comment, Status: "pending", Created: now})
+	})
 }

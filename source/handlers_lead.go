@@ -223,7 +223,7 @@ func processLeadFromRecord(ctx context.Context, cfg Config, leadID string) error
 		}
 	}
 
-	if !coreAlreadyDone && record.SheetsStatus != "success" {
+	if !coreAlreadyDone && record.SheetsStatus != "success" && len(os.Getenv("LIIKKUVA_SHEETS_READ_KEY")) < 32 {
 		if err := sendLeadToGoogleAppsScript(cfg, record.Lead); err != nil {
 			processingErrs = append(processingErrs, "apps_script: "+err.Error())
 			_ = markSheetsStatus(ctx, cfg, leadID, "failed", err.Error())

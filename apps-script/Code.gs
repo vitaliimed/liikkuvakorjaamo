@@ -15,7 +15,7 @@ const SUMMARY_HEADERS=[
   'Расходы Ads, € — вручную','Клики Ads — вручную',
   'Заявки из рекламы','Успешные из рекламы',
   'Доход из рекламы, €','ROAS, ×','CR: клик → заявка',
-  'CPL, €','CPA, €','Доля закрытия рекламных заявок'
+  'CPL, €','CPA, €','Доля закрытия рекламных заявок','Всего заявок','Новая','В процессе','Успешная','Отказ','Спам'
 ];
 
 // RUN THIS FUNCTION ONCE FROM THE SCRIPT EDITOR.
@@ -41,6 +41,12 @@ function setupExistingLiikkuva(){
   const month=Utilities.formatDate(new Date(),ZONE,'yyyy-MM');
   year_(b,Number(month.slice(0,4)));
   first_(b,month);
+  for(const sheet of b.getSheets().filter(tab=>/^20\d{2}-\d{2}$/.test(tab.getName()))){
+    const rows=sheet.getLastRow()-1;
+    status_(sheet,2,sheet.getMaxRows()-1);
+    if(rows>0)sheet.getRange(2,1,rows,1).createTextFinder('Успешный').matchEntireCell(true).replaceAllWith('Успешная');
+    sortLeads_(sheet);
+  }
   marker.hideSheet();
   console.log('Таблица Liikkuva подключена: '+b.getUrl());
   console.log('Токен: Project settings → Script properties → WEBHOOK_TOKEN. Никому не отправляйте.');
@@ -96,14 +102,7 @@ function doPost(event){
       const oldMax=sheet.getMaxRows();sheet.insertRowsAfter(oldMax,500);
       status_(sheet,oldMax+1,500);channelValidation_(sheet,oldMax+1,500);
     }
-    sheet.appendRow([
-      'В процессе','', '',safe_(l.created_at),safe_(l.name),safe_(l.phone),
-      safe_(l.email),safe_(l.car),safe_(l.address),safe_(l.message),safe_(l.language),
-      safe_((l.photo_urls||[]).join('\n')),safe_(l.maps_url),safe_(l.source),
-      safe_(l.utm_source),safe_(l.utm_medium),safe_(l.utm_campaign),
-      safe_(l.page_url),SITE,l.submission_id,visitEUR,
-      diagnosticEUR,channel_(l.utm_medium,l.source),maskIP_(l.ip)
-    ]);
+    appendLead_(sheet,l,visitEUR,diagnosticEUR);
     SpreadsheetApp.flush();
     const current=Utilities.formatDate(new Date(),ZONE,'yyyy-MM');
     year_(book,Number(current.slice(0,4)));
@@ -155,7 +154,7 @@ function channel_(medium,source){
 function status_(s,row,count){
   if(count<1)return;
   const rule=SpreadsheetApp.newDataValidation()
-    .requireValueInList(['В процессе','Успешный','Спам','Отказ'],true)
+    .requireValueInList(['Новая','В процессе','Успешная','Отказ','Спам'],true)
     .setAllowInvalid(false).build();
   s.getRange(row,1,count,1).setDataValidation(rule);
 }
@@ -227,7 +226,8 @@ function year_(b,y){
     }
   }
   // If this schema is already initialized, don't rewrite formulas on each webhook.
-  if(s.getRange('M1').getValue()===SUMMARY_HEADERS[12])return;
+  if(s.getRange('S1').getValue()===SUMMARY_HEADERS[18])return;
+  if(s.getRange('N1:S15').getValues().some(r=>r.some(v=>v!=='')))throw new Error('Review existing cells N1:S15 before adding status totals');
   s.getRange(1,1,1,SUMMARY_HEADERS.length).setValues([SUMMARY_HEADERS]);
   s.getRange(1,1,1,SUMMARY_HEADERS.length).setBackground(GREEN).setFontColor('#fff').setFontWeight('bold');
   s.getRange('D1:E1').setBackground(ORANGE).setFontColor('#23372b');
@@ -235,22 +235,24 @@ function year_(b,y){
     const row=m+1,name=y+'-'+String(m).padStart(2,'0'),q="'"+name+"'!";
     s.getRange(row,1).setValue(name);
     const formulas=[
-      [2,'=SUMIF('+q+'A2:A,"Успешный",'+q+'B2:B)'],
-      [3,'=COUNTIF('+q+'A2:A,"Успешный")'],
+      [2,'=SUMIF('+q+'A2:A,"Успешная",'+q+'B2:B)'],
+      [3,'=COUNTIF('+q+'A2:A,"Успешная")'],
       [6,'=COUNTIFS('+q+'W2:W,"Реклама",'+q+'A2:A,"<>Спам")'],
-      [7,'=COUNTIFS('+q+'W2:W,"Реклама",'+q+'A2:A,"Успешный")'],
-      [8,'=SUMIFS('+q+'B2:B,'+q+'W2:W,"Реклама",'+q+'A2:A,"Успешный")'],
+      [7,'=COUNTIFS('+q+'W2:W,"Реклама",'+q+'A2:A,"Успешная")'],
+      [8,'=SUMIFS('+q+'B2:B,'+q+'W2:W,"Реклама",'+q+'A2:A,"Успешная")'],
       [9,'=IF(D'+row+'>0,H'+row+'/D'+row+',"")'],
       [10,'=IF(E'+row+'>0,F'+row+'/E'+row+',"")'],
       [11,'=IF(F'+row+'>0,D'+row+'/F'+row+',"")'],
       [12,'=IF(G'+row+'>0,D'+row+'/G'+row+',"")'],
       [13,'=IF(F'+row+'>0,G'+row+'/F'+row+',"")']
     ];
+    formulas.push([14,'=COUNTA('+q+'T2:T)']);
+    SUMMARY_HEADERS.slice(14).forEach((label,i)=>formulas.push([15+i,'=COUNTIF('+q+'A2:A,"'+label+'")']));
     formulas.forEach(pair=>s.getRange(row,pair[0]).setFormula(pair[1]));
     // D/E are MANUAL inputs and are deliberately never cleared.
   }
   s.getRange('A15').setValue('Итого');
-  for(const c of ['B','C','D','E','F','G','H']){
+  for(const c of ['B','C','D','E','F','G','H','N','O','P','Q','R','S']){
     s.getRange(c+'15').setFormula('=SUM('+c+'2:'+c+'13)');
   }
   const totals={
@@ -275,7 +277,7 @@ function year_(b,y){
   s.getRange('A19').setValue('Рекламные заявки определяются по UTM medium; при отсутствии UTM используйте ручную классификацию в W.');
 }
 function first_(b,name){
-  b.setActiveSheet(b.getSheetByName('Доход '+name.slice(0,4)));b.moveActiveSheet(1);
+  b.setActiveSheet(b.getSheetByName('Доход '+name.slice(0,4)));b.moveActiveSheet(b.getSheets().length);
   b.setActiveSheet(month_(b,name));b.moveActiveSheet(1);
 }
 function showCurrentMonth(){
@@ -285,4 +287,81 @@ function showCurrentMonth(){
 function json_(data){
   return ContentService.createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+function sortLeads_(sheet){
+  const count=sheet.getLastRow()-1;
+  if(count>1)sheet.getRange(2,1,count,sheet.getLastColumn()).sort({column:4,ascending:false});
+}
+
+function appendLead_(sheet,l,visitEUR,diagnosticEUR){
+    sheet.appendRow([
+      'Новая','', '',safe_(l.created_at),safe_(l.name),safe_(l.phone),
+      safe_(l.email),safe_(l.car),safe_(l.address),safe_(l.message),safe_(l.language),
+      safe_((l.photo_urls||[]).join('\n')),safe_(l.maps_url),safe_(l.source),
+      safe_(l.utm_source),safe_(l.utm_medium),safe_(l.utm_campaign),
+      safe_(l.page_url),SITE,l.submission_id,visitEUR,
+      diagnosticEUR,channel_(l.utm_medium,l.source),maskIP_(l.ip)
+    ]);
+    sortLeads_(sheet);
+}
+
+// Run once as the spreadsheet owner. Copy this key only to the hidden
+// --configure-sheet-pull prompt. It is separate from the public webhook credential.
+function prepareCRMSync(){
+  setupExistingLiikkuva();
+  const props=PropertiesService.getScriptProperties();
+  if(!props.getProperty('SHEETS_READ_KEY'))props.setProperty('SHEETS_READ_KEY',newToken_());
+}
+function enableCRMSync(){
+  syncCRM();
+  if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='syncCRM')){
+    ScriptApp.newTrigger('syncCRM').timeBased().everyMinutes(5).create();
+  }
+}
+function crmRequest_(key,payload){
+  const res=UrlFetchApp.fetch('https://liikkuvakorjaamo.fi/internal/sheets-sync',{
+    method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+key},
+    payload:JSON.stringify(payload),followRedirects:false,muteHttpExceptions:true
+  });
+  if(res.getResponseCode()!==200)throw Error('CRM sync HTTP '+res.getResponseCode());
+  return JSON.parse(res.getContentText());
+}
+function syncCRM(){
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(5000))return;
+  try{
+    const props=PropertiesService.getScriptProperties(),key=props.getProperty('SHEETS_READ_KEY');
+    if(!key)throw Error('Run prepareCRMSync first');
+    const book=openBook_(),started=Date.now(),years=new Set();
+    do{
+      const data=crmRequest_(key,{cursor:props.getProperty('CRM_CURSOR')||''}),ack=[];
+      for(const row of data.rows){
+        const l=row.lead,month=String(l.created_at).slice(0,7);
+        if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||!l.submission_id)throw Error('Invalid CRM submission');
+        const year=Number(month.slice(0,4));
+        if(!years.has(year)){if(!book.getSheetByName('Доход '+year))year_(book,year);years.add(year);}
+        const sheet=book.getSheetByName(month)||month_(book,month);
+        const locate=()=>sheet.getLastRow()>1 && sheet.getRange(2,20,sheet.getLastRow()-1,1)
+          .createTextFinder(l.submission_id).matchEntireCell(true).findNext();
+        let match=locate();
+        if(!match){appendLead_(sheet,l,l.visit_price_eur||'',l.diagnostic_from_eur||'');match=locate();}
+        if(!match)throw Error('CRM row not found after write');
+        const state=sheet.getRange(match.getRow(),1),money=sheet.getRange(match.getRow(),2);
+        // Keep manual decisions when the CRM has no newer status.
+        if(state.getNote()!==row.state){
+          if(row.state!=='Новая'||!state.getValue()||state.getNote())state.setValue(row.state);
+          state.setNote(row.state);
+        }
+        if(row.received!=null && money.getNote()!==String(row.received)){
+          money.setValue(row.received/100).setNote(String(row.received));
+        }
+        if(row.ack)ack.push(row.id);
+      }
+      SpreadsheetApp.flush();
+      if(ack.length)crmRequest_(key,{ack:ack});
+      props.setProperty('CRM_CURSOR',data.cursor||'');
+      if(!data.cursor)break;
+    }while(Date.now()-started<180000);
+  }finally{lock.releaseLock();}
 }

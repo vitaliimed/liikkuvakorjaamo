@@ -1870,6 +1870,7 @@
                     <option value="waiting_parts" {{if eq .SelectedLead.ClientStatus "waiting_parts"}}selected{{end}}>5. Ожидаем запчасти</option>
                     <option value="ready_for_pickup" {{if eq .SelectedLead.ClientStatus "ready_for_pickup"}}selected{{end}}>6. Работа готова</option>
                     <option value="completed" {{if eq .SelectedLead.ClientStatus "completed"}}selected{{end}}>7. Завершено</option>
+                    <option value="spam" {{if eq .SelectedLead.ClientStatus "spam"}}selected{{end}}>Спам</option>
                     <option value="cancelled" {{if eq .SelectedLead.ClientStatus "cancelled"}}selected{{end}}>Отменено</option>
                   </select>
                   <button type="submit" class="primary">Обновить статус</button>

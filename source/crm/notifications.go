@@ -263,6 +263,17 @@ func (s *Server) bot(w http.ResponseWriter, r *http.Request) {
 		write(w, 200, map[string]bool{"ok": true})
 		return
 	}
+	if parts := strings.Fields(update.Message.Text); len(parts)==2 && parts[0]=="/approve" && u.Manager() && ledgerKey.MatchString(parts[1]) {
+		doc,err:=s.Collection("mechanic_reports").Doc(parts[1]).Get(r.Context())
+		var report MechanicReport
+		if err!=nil || doc.DataTo(&report)!=nil {fail(w,503,"Отчёт недоступен");return}
+		err=s.reviewMechanicReport(r.Context(),u,Job{ID:report.JobID},ReviewReportRequest{ID:report.ID,Decision:"approve"},true)
+		if err!=nil {
+            if status.Code(err)==codes.Unavailable || status.Code(err)==codes.DeadlineExceeded {fail(w,503,"CRM недоступна");return}
+            _=telegram(r.Context(),actor,"Проверка отчёта требует действия в CRM: "+s.URL+"/crm/?job="+report.JobID)
+        }
+        write(w,200,map[string]bool{"ok":true});return
+	}
 	if e = s.handleBotReport(r.Context(), u, update.ID, strings.TrimSpace(update.Message.Text)); e != nil {
 		fail(w, 503, "Не удалось сохранить ответ; повторите позже")
 		return

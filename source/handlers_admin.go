@@ -992,7 +992,7 @@ func normalizeClientStatusFilter(value string) string {
 
 func isAllowedClientStatus(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "new", "contacted", "scheduled", "in_progress", "waiting_parts", "ready_for_pickup", "completed", "cancelled":
+	case "new", "contacted", "scheduled", "in_progress", "waiting_parts", "ready_for_pickup", "completed", "cancelled", "spam":
 		return true
 	default:
 		return false

@@ -199,9 +199,11 @@ func markLeadFailed(ctx context.Context, cfg Config, leadID, lastError string) e
 }
 
 func markClientStatus(ctx context.Context, cfg Config, leadID, status string) error {
-	return updateLeadRecordFields(ctx, cfg, leadID, []firestore.Update{
-		{Path: "client_status", Value: strings.TrimSpace(status)},
-	})
+	db, err := newFirestoreClient(ctx,cfg)
+	if err != nil {return err}
+	defer db.Close()
+	return crm.SetSiteLeadStatus(ctx,db,cfg.FirestoreLeadsCollection,leadID,status)
+
 }
 
 func markReadyEmailSent(ctx context.Context, cfg Config, leadID string) error {

@@ -21,7 +21,7 @@ vm.createContext(ctx);
 vm.runInContext(source,ctx);
 
 assert.equal(vm.runInContext('HEADERS.length',ctx),24,'monthly headers must preserve channel and append masked IP network');
-assert.equal(vm.runInContext('SUMMARY_HEADERS.length',ctx),13,'income summary must include ROAS CR CPL CPA');
+assert.equal(vm.runInContext('SUMMARY_HEADERS.length',ctx),19,'income summary must include ROAS CR CPL CPA');
 assert.equal(vm.runInContext('SHEET_ID',ctx),'14HHvj7skyve3K9ugFFgdlobD9De-2BICFdkSZdrVHKU');
 assert.ok(!source.includes('SpreadsheetApp.create('),'never create a second Google Sheet');
 assert.ok(source.includes('function setupExistingLiikkuva'));

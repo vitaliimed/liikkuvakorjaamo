@@ -114,36 +114,12 @@ func (s *Server) complete(w http.ResponseWriter, r *http.Request, u User, j Job)
 		} else if status.Code(e) != codes.NotFound {
 			return e
 		}
-		var sr *firestore.DocumentRef
-		var sched schedule
-		if current.Mechanic != "" {
-			sr = s.Collection("schedules").Doc(current.Mechanic)
-			d, e = tx.Get(sr)
-			if e == nil {
-				if e = d.DataTo(&sched); e != nil {
-					return e
-				}
-			} else if status.Code(e) != codes.NotFound {
-				return e
-			}
-		}
 		now := time.Now().UTC()
 		next, l, e := applyCompletion(current, l, q, u, now)
 		if e != nil {
 			return e
 		}
-		if sr != nil {
-			keep := []booking{}
-			for _, b := range sched.Bookings {
-				if b.Job != j.ID {
-					keep = append(keep, b)
-				}
-			}
-			sched.Bookings = keep
-			if e = tx.Set(sr, sched); e != nil {
-				return e
-			}
-		}
+		if e = removeCompletedBooking(ctx,tx,s,j.ID,current.Mechanic); e != nil {return e}
 		if e = tx.Set(jr, next); e != nil {
 			return e
 		}
@@ -160,4 +136,33 @@ func (s *Server) complete(w http.ResponseWriter, r *http.Request, u User, j Job)
 		return
 	}
 	write(w, 200, map[string]bool{"ok": true})
+}
+
+func removeCompletedBooking(ctx context.Context, tx *firestore.Transaction, s *Server, id, mechanic string) error {
+		var sr *firestore.DocumentRef
+		var sched schedule
+		if mechanic != "" {
+			sr = s.Collection("schedules").Doc(mechanic)
+			d, e := tx.Get(sr)
+			if e == nil {
+				if e = d.DataTo(&sched); e != nil {
+					return e
+				}
+			} else if status.Code(e) != codes.NotFound {
+				return e
+			}
+		}
+		if sr != nil {
+			keep := []booking{}
+			for _, b := range sched.Bookings {
+				if b.Job != id {
+					keep = append(keep, b)
+				}
+			}
+			sched.Bookings = keep
+			if e := tx.Set(sr, sched); e != nil {
+				return e
+			}
+		}
+	return nil
 }

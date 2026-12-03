@@ -33,6 +33,7 @@ func newRouter(cfg Config, renderer *TemplateRenderer) *http.ServeMux {
 	mux.HandleFunc("/privacy", pages.Privacy)
 	mux.HandleFunc("/robots.txt", pages.Robots)
 	mux.HandleFunc("/sitemap.xml", pages.Sitemap)
+	mux.HandleFunc("/internal/sheets-sync", sheetSync(cfg))
 	mux.HandleFunc("/lead", leads.Submit)
 	mux.HandleFunc("/review", reviews.Handle)
 	mux.HandleFunc("/review/", func(w http.ResponseWriter, r *http.Request) {
