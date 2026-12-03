@@ -78,9 +78,11 @@ func reportSummary(d MechanicReport) string {
 		sum += x.Cents
 		text += fmt.Sprintf("\n%s: %.2f €", x.Title, float64(x.Cents)/100)
 	}
-	text += fmt.Sprintf("\nНе распределено: %.2f €", float64(d.Payment.Cents-sum)/100)
+	if len(d.Payment.Items)>0 { text += fmt.Sprintf("\nНе распределено: %.2f €", float64(d.Payment.Cents-sum)/100) }
 	for _, x := range d.Expenses {
-		text += fmt.Sprintf("\nРасход: %s — %.2f € (%s)", x.Note, float64(x.Cents)/100, x.Participant)
+		payer := "оплатил механик"
+        if x.Participant=="owner" {payer="оплатил владелец"}
+        text += fmt.Sprintf("\nРасход: %s — %.2f € (%s)", x.Note, float64(x.Cents)/100, payer)
 	}
 	return text
 }
@@ -109,6 +111,7 @@ func advanceReport(b BotSession, text string) (BotSession, string, [][]string, b
 			return bad(e.Error())
 		}
 		b.Draft.Payment.Cents = n
+        if n==0 {b.Draft.Payment.Method="other"; b.Step="expenses";return b,"Были расходы?",[][]string{{"Добавить расход","Нет расходов"}},false,nil}
 		b.Step = "method"
 		return b, "Как получены деньги?", [][]string{{"Наличные", "Банковский перевод"}, {"Карта", "Другое"}}, false, nil
 	case "method":

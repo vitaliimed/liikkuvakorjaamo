@@ -321,7 +321,7 @@ function enableCRMSync(){
 }
 function crmRequest_(key,payload){
   const res=UrlFetchApp.fetch('https://liikkuvakorjaamo.fi/internal/sheets-sync',{
-    method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+key},
+    method:'post',contentType:'application/json',headers:{'X-Liikkuva-Sheets-Key':key},
     payload:JSON.stringify(payload),followRedirects:false,muteHttpExceptions:true
   });
   if(res.getResponseCode()!==200)throw Error('CRM sync HTTP '+res.getResponseCode());

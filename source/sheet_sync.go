@@ -19,7 +19,7 @@ func sheetSync(cfg Config) http.HandlerFunc {
  return func(w http.ResponseWriter,r *http.Request){
   w.Header().Set("Cache-Control","no-store")
   key:=os.Getenv("LIIKKUVA_SHEETS_READ_KEY")
-  if r.Method!="POST" || len(key)<32 || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")),[]byte("Bearer "+key))!=1 {http.Error(w,"Forbidden",403);return}
+  if r.Method!="POST" || len(key)<32 || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Liikkuva-Sheets-Key")),[]byte(key))!=1 {http.Error(w,"Forbidden",403);return}
   var q struct{Cursor string; Ack []string}
   if json.NewDecoder(http.MaxBytesReader(w,r.Body,8192)).Decode(&q)!=nil || len(q.Ack)>20 || len(q.Cursor)>128 || strings.Contains(q.Cursor,"/"){http.Error(w,"Invalid request",400);return}
   db,err:=newFirestoreClient(r.Context(),cfg);if err!=nil{http.Error(w,"Storage unavailable",503);return};defer db.Close()
