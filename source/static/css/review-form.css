@@ -32,3 +32,27 @@ html[data-theme="dark"] .review-screen .review-field-error { color: #ffb7ae; }
   .review-screen .review-rating-options > label { min-width: 0; }
   .review-screen .review-form :is(input[type="text"], textarea, select) { font-size: 16px; }
 }
+
+.review-screen .theme-toggle {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:44px; height:44px; flex:none; margin-inline-start:auto; margin-inline-end:12px;
+  padding:0; border-radius:50%; border:1px solid #8a998f;
+  background:transparent; color:inherit; cursor:pointer;
+}
+.review-screen .theme-toggle svg {
+  width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.review-screen .theme-icon-moon,
+html[data-theme="dark"] .review-screen .theme-icon-sun { display:none; }
+html[data-theme="dark"] .review-screen .theme-icon-moon { display:block; }
+.review-screen .theme-toggle:hover { border-color:#f97315; background:#f9731522; }
+.review-screen .theme-toggle:focus-visible { outline:3px solid #f97315; outline-offset:3px; }
+.review-screen .review-card :is(label,legend,input,textarea,select,button),
+.review-screen .review-card > p { font-size:1rem; line-height:1.5; }
+.review-screen .review-card :is(small,.field-help,.review-field-error) { font-size:.9375rem; }
+html:not([data-theme="dark"]) .review-screen .review-form :is(input[type="text"],textarea,select) {
+  color:#23372b; background:#fff; border:1px solid #75867a;
+}
+html:not([data-theme="dark"]) .review-screen .review-form ::placeholder { color:#526458; opacity:1; }
+html:not([data-theme="dark"]) .review-screen .review-form fieldset { border-color:#99a69d; }
