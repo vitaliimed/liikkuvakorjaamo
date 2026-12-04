@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/static/css/pro.css?v=20261112"><script src="/static/js/events.js?v=20261112" defer></script><link rel="stylesheet" href="/static/css/brand.css?v=20261112"><link rel="stylesheet" href="/static/css/review-form.css?v=20261204">
 </head>
 <body class="secondary-screen review-screen">
-  <header class="subpage-header"><div class="container"><a class="brand" href="{{if eq .Lang "fi"}}/{{else}}/en{{end}}"><img class="brand-logo brand-logo-light" src="/static/img/logo-white.svg?v=20261111-brand2" alt="Liikkuva auto korjaamo" width="800" height="288"><img class="brand-logo brand-logo-dark" src="/static/img/logo-transparent-dark.svg?v=20261111-brand2" alt="" width="800" height="288"></a><div class="languages">{{if .LeadID}}<a href="/review?lead={{.LeadID}}&token={{.Token}}&lang=fi">FI</a><a href="/review?lead={{.LeadID}}&token={{.Token}}&lang=en">EN</a>{{end}}</div></div></header>
+  <header class="subpage-header"><div class="container"><a class="brand" href="{{if eq .Lang "fi"}}/{{else}}/en{{end}}"><img class="brand-logo brand-logo-light" src="/static/img/logo-white.svg?v=20261111-brand2" alt="Liikkuva auto korjaamo" width="800" height="288"><img class="brand-logo brand-logo-dark" src="/static/img/logo-transparent-dark.svg?v=20261111-brand2" alt="" width="800" height="288"></a><select data-theme-picker aria-label="{{if eq .Lang "fi"}}Väriteema{{else}}Colour theme{{end}}"><option value="auto">{{if eq .Lang "fi"}}Automaattinen{{else}}Automatic{{end}}</option><option value="light">{{if eq .Lang "fi"}}Vaalea{{else}}Light{{end}}</option><option value="dark">{{if eq .Lang "fi"}}Tumma{{else}}Dark{{end}}</option></select><div class="languages">{{if .LeadID}}<a href="/review?lead={{.LeadID}}&token={{.Token}}&lang=fi">FI</a><a href="/review?lead={{.LeadID}}&token={{.Token}}&lang=en">EN</a>{{end}}</div></div></header>
 
   <main class="review-page">
     <div class="container review-container">
@@ -39,7 +39,7 @@
           <h1>{{if eq .Lang "fi"}}Arvostele palvelumme{{else}}Review our service{{end}}</h1>
           <p>{{if eq .Lang "fi"}}Kirjoita lyhyt arvostelu työstämme. Vain hyväksytty arvostelu julkaistaan sivustolla.{{else}}Write a short review of our work. Only an approved review is published on the website.{{end}}</p>
 
-          <form method="post" action="/review" class="review-form">
+          <form method="post" enctype="multipart/form-data" action="/review" class="review-form">
             <input type="hidden" name="lead_id" value="{{.LeadID}}">
             <input type="hidden" name="token" value="{{.Token}}">
 
@@ -94,9 +94,13 @@
               </select>
             </div>
 
+            <div class="field"><label for="reviewPhoto">{{if eq .Lang "fi"}}Kuva autosta tai varaosasta (valinnainen){{else}}Photo of the car or part (optional){{end}}</label>
+              <input type="file" id="reviewPhoto" name="photo" accept="image/jpeg,image/png,image/webp">
+              <small>JPG, PNG, WebP · max 20 MB</small>
+              {{with index .Errors "photo"}}<div class="review-field-error" role="alert">{{.}}</div>{{end}}</div>
             <label class="review-consent">
               <input type="checkbox" name="publish_consent" value="1" {{if .PublishConsent}}checked{{end}} required>
-              <span>{{if eq .Lang "fi"}}Annan Liikkuvaille luvan julkaista valitsemani nimen tai nimimerkin, tähtiarvion ja arvostelun liikkuvakorjaamo.fi-sivustolla.{{else}}I allow Liikkuva to publish my selected name or nickname, star rating and review on liikkuvakorjaamo.fi.{{end}}</span>
+              <span>{{if eq .Lang "fi"}}Annan Liikkuvaille luvan julkaista valitsemani nimen tai nimimerkin, tähtiarvion, arvostelun ja liittämäni kuvan liikkuvakorjaamo.fi-sivustolla.{{else}}I allow Liikkuva to publish my selected name or nickname, star rating, review and attached photo on liikkuvakorjaamo.fi.{{end}}</span>
             </label>
             {{with index .Errors "publish_consent"}}<div class="review-field-error">{{.}}</div>{{end}}
 

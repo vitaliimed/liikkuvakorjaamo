@@ -213,7 +213,7 @@ function month_(book,name){
   channelValidation_(s,2,s.getMaxRows()-1);
   return s;
 }
-function year_(b,y){
+function year_(b,y,refresh){
   for(let m=1;m<=12;m++)month_(b,y+'-'+String(m).padStart(2,'0'));
   const name='Доход '+y;
   let s=b.getSheetByName(name);
@@ -226,11 +226,15 @@ function year_(b,y){
     }
   }
   // If this schema is already initialized, don't rewrite formulas on each webhook.
-  if(s.getRange('S1').getValue()===SUMMARY_HEADERS[18])return;
-  if(s.getRange('N1:S15').getValues().some(r=>r.some(v=>v!=='')))throw new Error('Review existing cells N1:S15 before adding status totals');
+  const installed=s.getRange('S1').getValue()===SUMMARY_HEADERS[18];
+  if(installed && !refresh)return;
+  if(!installed && s.getRange('N1:S15').getValues().some(r=>r.some(v=>v!=='')))throw new Error('Review existing cells N1:S15 before adding status totals');
   s.getRange(1,1,1,SUMMARY_HEADERS.length).setValues([SUMMARY_HEADERS]);
   s.getRange(1,1,1,SUMMARY_HEADERS.length).setBackground(GREEN).setFontColor('#fff').setFontWeight('bold');
   s.getRange('D1:E1').setBackground(ORANGE).setFontColor('#23372b');
+  const locale=b.getSpreadsheetLocale().replace(/_/g,'-');
+  const delimiter=new Intl.NumberFormat(locale).format(1.5).includes(',')?';':',';
+  const formula=value=>value.replace(/,/g,delimiter);
   for(let m=1;m<=12;m++){
     const row=m+1,name=y+'-'+String(m).padStart(2,'0'),q="'"+name+"'!";
     s.getRange(row,1).setValue(name);
@@ -248,7 +252,7 @@ function year_(b,y){
     ];
     formulas.push([14,'=COUNTA('+q+'T2:T)']);
     SUMMARY_HEADERS.slice(14).forEach((label,i)=>formulas.push([15+i,'=COUNTIF('+q+'A2:A,"'+label+'")']));
-    formulas.forEach(pair=>s.getRange(row,pair[0]).setFormula(pair[1]));
+    formulas.forEach(pair=>s.getRange(row,pair[0]).setFormula(formula(pair[1])));
     // D/E are MANUAL inputs and are deliberately never cleared.
   }
   s.getRange('A15').setValue('Итого');
@@ -262,7 +266,7 @@ function year_(b,y){
     L:'=IF(G15>0,D15/G15,"")',
     M:'=IF(F15>0,G15/F15,"")'
   };
-  Object.keys(totals).forEach(c=>s.getRange(c+'15').setFormula(totals[c]));
+  Object.keys(totals).forEach(c=>s.getRange(c+'15').setFormula(formula(totals[c])));
   s.getRange('A15:M15').setBackground(GREEN).setFontColor('#fff').setFontWeight('bold');
   for(const c of ['B','D','H','K','L'])s.getRange(c+'2:'+c+'15').setNumberFormat('#,##0.00 "€"');
   s.getRange('I2:I15').setNumberFormat('0.00"x"');
@@ -275,6 +279,7 @@ function year_(b,y){
   s.getRange('A17').setValue('D/E: вносите расходы и клики из Google Ads / Meta Ads вручную.');
   s.getRange('A18').setValue('CR = заявки из рекламы / рекламные клики. ROAS = оплаченный рекламный доход / расходы на рекламу.');
   s.getRange('A19').setValue('Рекламные заявки определяются по UTM medium; при отсутствии UTM используйте ручную классификацию в W.');
+  formatIncome_(b,y);
 }
 function first_(b,name){
   b.setActiveSheet(b.getSheetByName('Доход '+name.slice(0,4)));b.moveActiveSheet(b.getSheets().length);
@@ -313,7 +318,62 @@ function prepareCRMSync(){
   const props=PropertiesService.getScriptProperties();
   if(!props.getProperty('SHEETS_READ_KEY'))props.setProperty('SHEETS_READ_KEY',newToken_());
 }
+function ensureEarningsColumn_(sheet,col,label){
+  if(sheet.getMaxColumns()<col)sheet.insertColumnsAfter(sheet.getMaxColumns(),col-sheet.getMaxColumns());
+  const header=sheet.getRange(1,col);
+  if(header.getValue()===label)return;
+  if(!sheet.getRange(1,col,Math.max(1,sheet.getLastRow()),1).isBlank())
+    throw Error(sheet.getName()+': колонка '+col+' содержит свои данные');
+  header.setValue(label);
+}
+function formatIncome_(book,year){
+  const summary=book.getSheetByName('Доход '+year);
+  ensureEarningsColumn_(summary,20,'Заработок владельца, €');
+  // Use single-argument SUMPRODUCT to avoid locale-specific argument separators.
+  const formulas=Array.from({length:12},(_,i)=>{
+    const tab="'"+year+'-'+String(i+1).padStart(2,'0')+"'!";
+    return ['=SUMPRODUCT(('+tab+'A2:A="Успешная")*'+tab+'Y2:Y)'];
+  });
+  summary.getRange('T2:T13').setFormulas(formulas);
+  summary.getRange('T15').setFormula('=SUM(T2:T13)');
+  summary.getRange('T2:T15').setNumberFormat('#,##0.00 "€"');
+  summary.getRange('A1:T1').setBackground(GREEN).setFontColor('#ffffff').setFontWeight('bold').setWrap(true);
+  summary.getRange('D1:E1').setBackground(ORANGE).setFontColor(GREEN);
+  summary.getRange('A15:T15').setBackground(GREEN).setFontColor('#ffffff').setFontWeight('bold');
+  summary.setRowHeight(1,52);
+  summary.setColumnWidths(14,7,155);
+  summary.setFrozenRows(1);
+}
+function formatCRMBook(){
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    const book=openBook_(),current=Utilities.formatDate(new Date(),ZONE,'yyyy-MM');
+    const years=new Set([current.slice(0,4)]);
+    book.getSheets().forEach(sheet=>{
+      if(/^20\d{2}-\d{2}$/.test(sheet.getName()))years.add(sheet.getName().slice(0,4));
+    });
+    for(const year of years){
+      year_(book,Number(year),true);
+      for(let m=1;m<=12;m++){
+        const sheet=book.getSheetByName(year+'-'+String(m).padStart(2,'0'));
+        ensureEarningsColumn_(sheet,25,'Заработок владельца, €');
+        sheet.getRange('A1:Y1').setBackground(GREEN).setFontColor('#ffffff').setFontWeight('bold').setWrap(true);
+        sheet.setFrozenRows(1);
+        sheet.setRowHeight(1,44);
+        sheet.setColumnWidth(25,175);
+        sheet.getRange('B2:B').setNumberFormat('#,##0.00 "€"');
+        sheet.getRange('Y2:Y').setNumberFormat('#,##0.00 "€"');
+        status_(sheet,2,sheet.getMaxRows()-1);
+        sortLeads_(sheet);
+      }
+    }
+    first_(book,current);
+    SpreadsheetApp.flush();
+  }finally{lock.releaseLock();}
+}
 function enableCRMSync(){
+  formatCRMBook();
   syncCRM();
   if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='syncCRM')){
     ScriptApp.newTrigger('syncCRM').timeBased().everyMinutes(5).create();
@@ -353,8 +413,12 @@ function syncCRM(){
           if(row.state!=='Новая'||!state.getValue()||state.getNote())state.setValue(row.state);
           state.setNote(row.state);
         }
-        if(row.received!=null && money.getNote()!==String(row.received)){
+        if(row.received!=null && (money.getValue()!==row.received/100 || money.getNote()!==String(row.received))){
           money.setValue(row.received/100).setNote(String(row.received));
+        }
+        if(row.owner_earned!=null){
+          ensureEarningsColumn_(sheet,25,'Заработок владельца, €');
+          sheet.getRange(match.getRow(),25).setValue(row.owner_earned/100).setNumberFormat('#,##0.00 "€"');
         }
         if(row.ack)ack.push(row.id);
       }

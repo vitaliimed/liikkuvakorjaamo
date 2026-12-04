@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+ "mime/multipart"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -39,50 +40,49 @@ func (h *AdminHandler) UploadReviewImage(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Максимальный размер — 20 МБ", 413)
 		return
 	}
-	dir, err := os.MkdirTemp("", "review-image-")
+	url, code, err := storeReviewImage(r.Context(), h.cfg, file)
+ if err != nil { http.Error(w, err.Error(), code); return }
+ w.Header().Set("Content-Type", "application/json")
+ json.NewEncoder(w).Encode(map[string]string{"url": url})
+}
+
+func storeReviewImage(parent context.Context, cfg Config, file multipart.File) (string,int,error) {
+ dir, err := os.MkdirTemp("", "review-image-")
 	if err != nil {
-		http.Error(w, "Temporary storage unavailable", 500)
-		return
+		return "", 500, errors.New("Temporary storage unavailable")
 	}
 	defer os.RemoveAll(dir)
 	input := filepath.Join(dir, "original")
 	raw, err := os.Create(input)
 	if err != nil {
-		http.Error(w, "Temporary storage unavailable", 500)
-		return
+		return "", 500, errors.New("Temporary storage unavailable")
 	}
 	_, copyErr := io.Copy(raw, file)
 	closeErr := raw.Close()
 	if copyErr != nil || closeErr != nil {
-		http.Error(w, "Upload failed", 400)
-		return
+		return "", 400, errors.New("Upload failed")
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
 	defer cancel()
 	output := filepath.Join(dir, "photo.jpg")
 	cmd := exec.CommandContext(ctx, "vips", "thumbnail", input, output+"[Q=78,keep=none]", "1200", "--height", "900", "--size", "down")
 	if err = cmd.Run(); err != nil {
-		http.Error(w, "Не удалось прочитать фотографию. Проверьте формат и содержимое файла.", 422)
-		return
+		return "", 422, errors.New("Не удалось прочитать фотографию. Проверьте формат и содержимое файла.")
 	}
 	data, err := os.ReadFile(output)
 	if err != nil {
-		http.Error(w, "Image conversion failed", 500)
-		return
+		return "", 500, errors.New("Image conversion failed")
 	}
 	name := fmt.Sprintf("%x.jpg", sha256.Sum256(data))
 	client, err := storage.NewClient(ctx)
 	if err != nil {
-		http.Error(w, "Storage unavailable", 503)
-		return
+		return "", 503, errors.New("Storage unavailable")
 	}
 	defer client.Close()
-	if err = uploadLocalFileToGCS(ctx, client.Bucket(h.cfg.GCSBucketName), output, "review-media/"+name, "image/jpeg"); err != nil {
-		http.Error(w, "Не удалось сохранить фотографию", 503)
-		return
+	if err = uploadLocalFileToGCS(ctx, client.Bucket(cfg.GCSBucketName), output, "review-media/"+name, "image/jpeg"); err != nil {
+		return "", 503, errors.New("Не удалось сохранить фотографию")
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"url": "/review-media/" + name})
+	return "/review-media/"+name, 200, nil
 }
 func serveReviewImage(cfg Config, w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" && r.Method != "HEAD" {

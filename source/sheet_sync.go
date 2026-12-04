@@ -39,21 +39,21 @@ func sheetSync(cfg Config) http.HandlerFunc {
     var rec LeadRecord
     if err=d.DataTo(&rec);err!=nil{http.Error(w,"Invalid record",503);return}
     if rec.Lead.Site!=liikkuvaDomain{continue}
-    state,money,err:=sheetState(r.Context(),db,d.Ref.ID,rec.ClientStatus)
+    state,money,owner,err:=sheetState(r.Context(),db,d.Ref.ID,rec.ClientStatus)
     if err!=nil{http.Error(w,"CRM unavailable",503);return}
     rec.Lead.ScriptToken="";rec.Lead.IP=""
-    rows=append(rows,map[string]any{"id":d.Ref.ID,"lead":rec.Lead,"state":state,"received":money,"ack":rec.SheetsStatus!="success"})
+    rows=append(rows,map[string]any{"id":d.Ref.ID,"lead":rec.Lead,"state":state,"received":money,"owner_earned":owner,"ack":rec.SheetsStatus!="success"})
   }
   if len(docs)==20{cursor=docs[len(docs)-1].Ref.ID}
   writeJSON(w,200,map[string]any{"rows":rows,"cursor":cursor})
  }
 }
-func sheetState(ctx context.Context,db *firestore.Client,id,siteStatus string)(string,*int64,error){
- j,money,err:=crm.SiteSheetProjection(ctx,db,id)
- if err!=nil && status.Code(err)!=codes.NotFound{return "",nil,err}
+func sheetState(ctx context.Context,db *firestore.Client,id,siteStatus string)(string,*int64,*int64,error){
+ j,money,owner,err:=crm.SiteSheetProjection(ctx,db,id)
+ if err!=nil && status.Code(err)!=codes.NotFound{return "",nil,nil,err}
  state:="Новая"
  if siteStatus!="" && siteStatus!="new"{state="В процессе"}
  switch siteStatus{case "completed":state="Успешная";case "cancelled":state="Отказ";case "spam":state="Спам"}
- if j.Status=="closed" && j.Outcome!="failed"{state="Успешная"} else if j.Outcome=="spam"{state="Спам"} else if j.Status=="cancelled"{state="Отказ"} else if j.Status!="" && j.Status!="new" && state=="Новая"{state="В процессе"}
- return state,money,nil
+ if j.Outcome=="spam"{state="Спам"} else if j.Status=="closed" && (j.Outcome=="success" || j.Outcome==""){state="Успешная"} else if j.Outcome=="client_cancelled" || j.Outcome=="failed" || j.Status=="cancelled"{state="Отказ"} else if j.Status!="" && j.Status!="new" && state=="Новая"{state="В процессе"}
+ return state,money,owner,nil
 }

@@ -1810,7 +1810,8 @@
 				</div>
 				<div class="section-title">Текст отзыва</div>
 				<div class="code-block">{{.Message}}</div>
- <details><summary>Редактировать отзыв</summary><form action="/admin/reviews/moderate" method="post">
+ {{with .PhotoURL}}<a href="{{.}}" target="_blank" rel="noopener"><img src="{{.}}" alt="Фото к отзыву" loading="lazy" width="160" style="max-width:100%;height:auto"></a>{{end}}
+ <details><summary>Фото и текст отзыва — добавить или изменить</summary><form action="/admin/reviews/moderate" method="post">
  <input type="hidden" name="access_csrf" value="{{$.CSRF}}"><input type="hidden" name="review_id" value="{{.ID}}"><input type="hidden" name="action" value="edit">
  <label>Имя<input name="name" value="{{.Name}}" required maxlength="80"></label><label>Отзыв<textarea name="message" required maxlength="1200">{{.Message}}</textarea></label>
  <div class="review-edit-photo"><label>URL фото<input type="text" name="photo_url" value="{{.PhotoURL}}"></label><label>Загрузить фото<input type="file" data-review-photo accept="image/*,.heic,.heif,.avif"></label><output aria-live="polite"></output></div>

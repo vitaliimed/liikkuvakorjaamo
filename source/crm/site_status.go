@@ -42,18 +42,19 @@ func SetSiteLeadStatus(ctx context.Context, db *firestore.Client, collection, id
  })
 }
 
-func SiteSheetProjection(ctx context.Context,db *firestore.Client,id string)(Job,*int64,error){
+func SiteSheetProjection(ctx context.Context,db *firestore.Client,id string)(Job,*int64,*int64,error){
  var j Job
  key:=digest("liikkuva:"+id)
  d,err:=db.Collection("crm_jobs").Doc(key).Get(ctx)
- if err!=nil{return j,nil,err}
- if err=d.DataTo(&j);err!=nil{return j,nil,err}
+ if err!=nil{return j,nil,nil,err}
+ if err=d.DataTo(&j);err!=nil{return j,nil,nil,err}
  d,err=db.Collection("crm_ledgers").Doc(key).Get(ctx)
- if status.Code(err)==codes.NotFound{return j,nil,nil}
- if err!=nil{return j,nil,err}
+ if status.Code(err)==codes.NotFound{return j,nil,nil,nil}
+ if err!=nil{return j,nil,nil,err}
  l:=newLedger(j)
- if err=readStoredLedger(d,&l);err!=nil{return j,nil,err}
+ if err=readStoredLedger(d,&l);err!=nil{return j,nil,nil,err}
  totals:=ledgerTotals(l,time.Now().In(Helsinki).Format("2006-01-02"))
  net:=totals.Received-totals.Refunded
- return j,&net,nil
+ owner := totals.Earned["owner"]
+ return j,&net,&owner,nil
 }
