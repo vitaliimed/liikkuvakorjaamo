@@ -35,6 +35,8 @@ func newRouter(cfg Config, renderer *TemplateRenderer) *http.ServeMux {
 	mux.HandleFunc("/sitemap.xml", pages.Sitemap)
 	mux.HandleFunc("/internal/sheets-sync", sheetSync(cfg))
 	mux.HandleFunc("/lead", leads.Submit)
+	mux.HandleFunc("/lahjakortti", giftCards(cfg,false))
+	mux.HandleFunc("/admin/gift-cards", giftCards(cfg,true))
 	mux.HandleFunc("/review", reviews.Handle)
 	mux.HandleFunc("/review/", func(w http.ResponseWriter, r *http.Request) {
 		target := "/review"
