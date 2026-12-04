@@ -1,0 +1,34 @@
+/* Keep the invitation, validation errors and confirmation on the same surface. */
+.review-screen .review-card {
+  background: #fff;
+  color: #23372b;
+  --review-muted: #495c51;
+  --review-stars: #964000;
+  --review-selected: #fff1e8;
+}
+html[data-theme="dark"] .review-screen .review-card {
+  background: #1c2522;
+  color: #f2f6f3;
+  --review-muted: #c4d2c9;
+  --review-stars: #ffac72;
+  --review-selected: #443023;
+}
+.review-screen .review-card h1,
+.review-screen .review-card legend,
+.review-screen .review-card label,
+.review-screen .review-card small { color: inherit; }
+.review-screen .review-card > p,
+.review-screen .review-card .field-help { color: var(--review-muted); }
+.review-screen .review-rating-options > label { background: transparent; }
+.review-screen .review-rating-options > label:has(input:checked) { background: var(--review-selected); }
+.review-screen .review-rating-options span,
+.review-screen .review-kicker { color: var(--review-stars); }
+.review-screen .review-field-error { color: #9c2921; }
+html[data-theme="dark"] .review-screen .review-field-error { color: #ffb7ae; }
+.review-screen .review-form [hidden] { display: none; }
+.review-screen .review-form fieldset { min-width: 0; }
+@media (max-width: 620px) {
+  .review-screen .review-rating-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
+  .review-screen .review-rating-options > label { min-width: 0; }
+  .review-screen .review-form :is(input[type="text"], textarea, select) { font-size: 16px; }
+}
