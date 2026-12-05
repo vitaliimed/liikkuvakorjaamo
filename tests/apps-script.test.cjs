@@ -21,7 +21,7 @@ vm.createContext(ctx);
 vm.runInContext(source,ctx);
 
 assert.equal(vm.runInContext('HEADERS.length',ctx),24,'monthly headers must preserve channel and append masked IP network');
-assert.equal(vm.runInContext('SUMMARY_HEADERS.length',ctx),13,'income summary must include ROAS CR CPL CPA');
+assert.equal(vm.runInContext('SUMMARY_HEADERS.length',ctx),19,'income summary must include ROAS CR CPL CPA');
 assert.equal(vm.runInContext('SHEET_ID',ctx),'14HHvj7skyve3K9ugFFgdlobD9De-2BICFdkSZdrVHKU');
 assert.ok(!source.includes('SpreadsheetApp.create('),'never create a second Google Sheet');
 assert.ok(source.includes('function setupExistingLiikkuva'));
@@ -62,3 +62,20 @@ assert.equal(ctx.doPost({postData:{contents:JSON.stringify({script_token:secret,
 assert.equal(ctx.doPost({postData:{contents:'x'.repeat(100001)}}).error,'Invalid payload');
 assert.equal(ctx.doGet().site,'liikkuvakorjaamo.fi');
 console.log('Liikkuva Apps Script: existing Sheet, data integrity, marketing metrics, UTM attribution, auth, dedupe and spreadsheet-injection checks passed.');
+
+{
+  const calls=[];
+  ctx.sortLeads_({getLastRow:()=>4,getLastColumn:()=>24,getRange:(...args)=>{
+    assert.deepEqual(args,[2,1,3,24]);
+    return {sort:order=>calls.push([order.column,order.ascending])};
+  }});
+  assert.deepEqual(calls,[[4,false]]);
+  assert.deepEqual(Array.from(vm.runInContext('SUMMARY_HEADERS.slice(13)',ctx)),
+    ['Всего заявок','Новая','В процессе','Успешная','Отказ','Спам']);
+  let selected='';
+  const tabs={getSheetByName:n=>n,setActiveSheet:n=>{selected=n;},
+    getSheets:()=>Array(15),moveActiveSheet:n=>calls.push([selected,n])};
+  ctx.month_=(_,n)=>n;
+  ctx.first_(tabs,'2026-12');
+  assert.deepEqual(calls.slice(1),[['Доход 2026',15],['2026-12',1]]);
+}

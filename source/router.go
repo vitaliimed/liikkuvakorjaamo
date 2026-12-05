@@ -33,7 +33,10 @@ func newRouter(cfg Config, renderer *TemplateRenderer) *http.ServeMux {
 	mux.HandleFunc("/privacy", pages.Privacy)
 	mux.HandleFunc("/robots.txt", pages.Robots)
 	mux.HandleFunc("/sitemap.xml", pages.Sitemap)
+	mux.HandleFunc("/internal/sheets-sync", sheetSync(cfg))
 	mux.HandleFunc("/lead", leads.Submit)
+	mux.HandleFunc("/lahjakortti", giftCards(cfg,false))
+	mux.HandleFunc("/admin/gift-cards", giftCards(cfg,true))
 	mux.HandleFunc("/review", reviews.Handle)
 	mux.HandleFunc("/review/", func(w http.ResponseWriter, r *http.Request) {
 		target := "/review"
@@ -65,7 +68,11 @@ func newRouter(cfg Config, renderer *TemplateRenderer) *http.ServeMux {
 	mux.HandleFunc("/admin/leads/send-ready-email", admin.SendReadyEmail)
 	mux.HandleFunc("/admin/leads/send-custom-email", admin.SendCustomEmail)
 	mux.HandleFunc("/admin/leads/send-review-email", admin.SendReviewEmail)
-	mux.HandleFunc("/admin/reviews/moderate", admin.ModerateReview)
+	mux.HandleFunc("/admin/seo/history",admin.ServiceHistory)
+ mux.HandleFunc("/admin/seo/preview",admin.PreviewService)
+ mux.HandleFunc("/admin/reviews/photo",admin.UploadReviewImage)
+ mux.HandleFunc("/review-media/",func(w http.ResponseWriter,r *http.Request){serveReviewImage(cfg,w,r)})
+ mux.HandleFunc("/admin/reviews/moderate", admin.ModerateReview)
 
 	staticHandler := http.FileServer(http.Dir("static"))
 	mux.Handle("/static/", http.StripPrefix("/static/", withCache(staticHandler)))

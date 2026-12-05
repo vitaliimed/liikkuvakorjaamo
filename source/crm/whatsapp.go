@@ -43,6 +43,7 @@ type WAMessage struct {
 	Sticker  WAMedia `json:"sticker"`
 }
 type WARecord struct {
+	BusinessNumber string `json:"business_number,omitempty"`
 	ID            string    `json:"id"`
 	ExternalID    string    `json:"external_id"`
 	PhoneNumberID string    `json:"phone_number_id"`
@@ -118,6 +119,10 @@ func waRank(s string) int {
 	return 0
 }
 func (s *Server) IngestWhatsApp(ctx context.Context, c WhatsAppConfig, body []byte, signature string) error {
+	return s.ingestAccounts(ctx, c, body, signature, nil)
+}
+
+func (s *Server) ingestAccounts(ctx context.Context, c WhatsAppConfig, body []byte, signature string, second *WhatsAppConfig) error {
 	if !verifyWASignature(body, signature, c.AppSecret) {
 		return ErrForbidden
 	}
@@ -130,12 +135,16 @@ func (s *Server) IngestWhatsApp(ctx context.Context, c WhatsAppConfig, body []by
 	}
 	// Validate ALL accounts before any writes. Raw envelope retained privately for
 	// unsupported message types, delivery errors, history and future reprocessing.
-	for _, entry := range payload.Entry {
-		if entry.ID != c.WABAID {
-			return ErrForbidden
+	accounts := map[string]WhatsAppConfig{c.PhoneNumberID: c}
+	if second != nil {
+		if second.PhoneNumberID == c.PhoneNumberID || second.WABAID == "" || second.PhoneNumberID == "" {
+			return errors.New("invalid second WhatsApp account")
 		}
+		accounts[second.PhoneNumberID] = *second
+	}
+	for _, entry := range payload.Entry {
 		for _, change := range entry.Changes {
-			if change.Value.Metadata.PhoneNumberID != c.PhoneNumberID {
+			if account, ok := accounts[change.Value.Metadata.PhoneNumberID]; !ok || entry.ID != account.WABAID {
 				return ErrForbidden
 			}
 		}
@@ -146,6 +155,7 @@ func (s *Server) IngestWhatsApp(ctx context.Context, c WhatsAppConfig, body []by
 	}
 	for _, entry := range payload.Entry {
 		for _, change := range entry.Changes {
+			c := accounts[change.Value.Metadata.PhoneNumberID]
 			messages := change.Value.Messages
 			if change.Field == "smb_message_echoes" {
 				messages = change.Value.Echoes
@@ -178,7 +188,7 @@ func (s *Server) IngestWhatsApp(ctx context.Context, c WhatsAppConfig, body []by
 					id := digest(c.PhoneNumberID + ":" + m.ID)
 					ref := s.Collection("whatsapp_inbox").Doc(id)
 					e = s.DB.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
-						rec := WARecord{ID: id, ExternalID: m.ID, PhoneNumberID: c.PhoneNumberID, Peer: peer, Message: m, Direction: direction, At: time.Unix(stamp, 0).UTC(), Status: "received"}
+						rec := WARecord{BusinessNumber: c.BusinessNumber, ID: id, ExternalID: m.ID, PhoneNumberID: c.PhoneNumberID, Peer: peer, Message: m, Direction: direction, At: time.Unix(stamp, 0).UTC(), Status: "received"}
 						d, e := tx.Get(ref)
 						if e == nil {
 							var old WARecord
@@ -210,7 +220,7 @@ func (s *Server) IngestWhatsApp(ctx context.Context, c WhatsAppConfig, body []by
 				}
 				ref := s.Collection("whatsapp_inbox").Doc(digest(c.PhoneNumberID + ":" + st.ID))
 				e := s.DB.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
-					rec := WARecord{ID: ref.ID, ExternalID: st.ID, PhoneNumberID: c.PhoneNumberID, Peer: normalizedWAPhone(st.Recipient)}
+					rec := WARecord{BusinessNumber: c.BusinessNumber, ID: ref.ID, ExternalID: st.ID, PhoneNumberID: c.PhoneNumberID, Peer: normalizedWAPhone(st.Recipient)}
 					d, e := tx.Get(ref)
 					if e == nil {
 						if e = d.DataTo(&rec); e != nil {
@@ -323,6 +333,12 @@ func (s *Server) whatsAppInbox(w http.ResponseWriter, r *http.Request, u User) {
 		var j Job
 		if e = jd.DataTo(&j); e != nil {
 			return e
+		}
+		switch normalizedWAPhone(rec.BusinessNumber) {
+		case "358408702429":
+			if j.Brand != "liikkuva" { return errors.New("Выберите заказ Liikkuva для этого номера") }
+		case "358413606032":
+			if j.Brand != "autohelp" { return errors.New("Выберите заказ AutoHelp для этого номера") }
 		}
 		if rec.Peer == "" || normalizedWAPhone(j.Phone) != rec.Peer {
 			return errors.New("Телефон клиента заказа не совпадает; проверьте контакт")

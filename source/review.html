@@ -13,9 +13,10 @@
   <link rel="shortcut icon" href="{{.FaviconICOURL}}">
   <link rel="apple-touch-icon" href="{{.AppleTouchIconURL}}">
   <link rel="stylesheet" href="/static/css/style.css?v=20261112">
-<link rel="stylesheet" href="/static/css/pro.css?v=20261112"><script src="/static/js/events.js?v=20261112" defer></script><link rel="stylesheet" href="/static/css/brand.css?v=20261112"></head>
+<link rel="stylesheet" href="/static/css/pro.css?v=20261112"><script src="/static/js/events.js?v=20261112" defer></script><link rel="stylesheet" href="/static/css/brand.css?v=20261112"><link rel="stylesheet" href="/static/css/review-form.css?v=20261204b">
+</head>
 <body class="secondary-screen review-screen">
-  <header class="subpage-header"><div class="container"><a class="brand" href="{{if eq .Lang "fi"}}/{{else}}/en{{end}}"><img class="brand-logo brand-logo-light" src="/static/img/logo-white.svg?v=20261111-brand2" alt="Liikkuva auto korjaamo" width="800" height="288"><img class="brand-logo brand-logo-dark" src="/static/img/logo-transparent-dark.svg?v=20261111-brand2" alt="" width="800" height="288"></a><div class="languages">{{if .LeadID}}<a href="/review?lead={{.LeadID}}&token={{.Token}}&lang=fi">FI</a><a href="/review?lead={{.LeadID}}&token={{.Token}}&lang=en">EN</a>{{end}}</div></div></header>
+  <header class="subpage-header"><div class="container"><a class="brand" href="{{if eq .Lang "fi"}}/{{else}}/en{{end}}"><img class="brand-logo brand-logo-light" src="/static/img/logo-white.svg?v=20261111-brand2" alt="Liikkuva auto korjaamo" width="800" height="288"><img class="brand-logo brand-logo-dark" src="/static/img/logo-transparent-dark.svg?v=20261111-brand2" alt="" width="800" height="288"></a><button type="button" class="theme-toggle" data-theme-toggle aria-label="Vaihda tumma tai vaalea tila" title="Vaihda tumma tai vaalea tila" aria-pressed="false"><svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg><svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5 8.5 8.5 0 1 0 20.5 14.1Z"></path></svg></button><div class="languages">{{if .LeadID}}<a href="/review?lead={{.LeadID}}&token={{.Token}}&lang=fi">FI</a><a href="/review?lead={{.LeadID}}&token={{.Token}}&lang=en">EN</a>{{end}}</div></div></header>
 
   <main class="review-page">
     <div class="container review-container">
@@ -38,7 +39,7 @@
           <h1>{{if eq .Lang "fi"}}Arvostele palvelumme{{else}}Review our service{{end}}</h1>
           <p>{{if eq .Lang "fi"}}Kirjoita lyhyt arvostelu työstämme. Vain hyväksytty arvostelu julkaistaan sivustolla.{{else}}Write a short review of our work. Only an approved review is published on the website.{{end}}</p>
 
-          <form method="post" action="/review" class="review-form">
+          <form method="post" enctype="multipart/form-data" action="/review" class="review-form">
             <input type="hidden" name="lead_id" value="{{.LeadID}}">
             <input type="hidden" name="token" value="{{.Token}}">
 
@@ -93,9 +94,13 @@
               </select>
             </div>
 
+            <div class="field"><label for="reviewPhoto">{{if eq .Lang "fi"}}Kuva autosta tai varaosasta (valinnainen){{else}}Photo of the car or part (optional){{end}}</label>
+              <input type="file" id="reviewPhoto" name="photo" accept="image/jpeg,image/png,image/webp">
+              <small>JPG, PNG, WebP · max 20 MB</small>
+              {{with index .Errors "photo"}}<div class="review-field-error" role="alert">{{.}}</div>{{end}}</div>
             <label class="review-consent">
               <input type="checkbox" name="publish_consent" value="1" {{if .PublishConsent}}checked{{end}} required>
-              <span>{{if eq .Lang "fi"}}Annan Liikkuvaille luvan julkaista valitsemani nimen tai nimimerkin, tähtiarvion ja arvostelun liikkuvakorjaamo.fi-sivustolla.{{else}}I allow Liikkuva to publish my selected name or nickname, star rating and review on liikkuvakorjaamo.fi.{{end}}</span>
+              <span>{{if eq .Lang "fi"}}Annan Liikkuvaille luvan julkaista valitsemani nimen tai nimimerkin, tähtiarvion, arvostelun ja liittämäni kuvan liikkuvakorjaamo.fi-sivustolla.{{else}}I allow Liikkuva to publish my selected name or nickname, star rating, review and attached photo on liikkuvakorjaamo.fi.{{end}}</span>
             </label>
             {{with index .Errors "publish_consent"}}<div class="review-field-error">{{.}}</div>{{end}}
 
@@ -109,11 +114,17 @@
     (function () {
       var choices = document.querySelectorAll('input[name="name_mode"]');
       var aliasField = document.querySelector('[data-review-alias-field]');
+      var realName = document.getElementById('reviewName');
       var aliasInput = document.getElementById('reviewAlias');
 
       function updateAliasField() {
         var selected = document.querySelector('input[name="name_mode"]:checked');
         var useAlias = selected && selected.value === 'alias';
+        if (realName) {
+          realName.required = !useAlias;
+          realName.readOnly = Boolean(useAlias);
+        }
+        if (aliasInput) aliasInput.disabled = !useAlias;
         if (aliasField) aliasField.hidden = !useAlias;
         if (aliasInput) aliasInput.required = Boolean(useAlias);
       }

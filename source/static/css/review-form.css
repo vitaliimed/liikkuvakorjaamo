@@ -1,0 +1,58 @@
+/* Keep the invitation, validation errors and confirmation on the same surface. */
+.review-screen .review-card {
+  background: #fff;
+  color: #23372b;
+  --review-muted: #495c51;
+  --review-stars: #964000;
+  --review-selected: #fff1e8;
+}
+html[data-theme="dark"] .review-screen .review-card {
+  background: #1c2522;
+  color: #f2f6f3;
+  --review-muted: #c4d2c9;
+  --review-stars: #ffac72;
+  --review-selected: #443023;
+}
+.review-screen .review-card h1,
+.review-screen .review-card legend,
+.review-screen .review-card label,
+.review-screen .review-card small { color: inherit; }
+.review-screen .review-card > p,
+.review-screen .review-card .field-help { color: var(--review-muted); }
+.review-screen .review-rating-options > label { background: transparent; }
+.review-screen .review-rating-options > label:has(input:checked) { background: var(--review-selected); }
+.review-screen .review-rating-options span,
+.review-screen .review-kicker { color: var(--review-stars); }
+.review-screen .review-field-error { color: #9c2921; }
+html[data-theme="dark"] .review-screen .review-field-error { color: #ffb7ae; }
+.review-screen .review-form [hidden] { display: none; }
+.review-screen .review-form fieldset { min-width: 0; }
+@media (max-width: 620px) {
+  .review-screen .review-rating-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
+  .review-screen .review-rating-options > label { min-width: 0; }
+  .review-screen .review-form :is(input[type="text"], textarea, select) { font-size: 16px; }
+}
+
+.review-screen .theme-toggle {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:44px; height:44px; flex:none; margin-inline-start:auto; margin-inline-end:12px;
+  padding:0; border-radius:50%; border:1px solid #8a998f;
+  background:transparent; color:inherit; cursor:pointer;
+}
+.review-screen .theme-toggle svg {
+  width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.review-screen .theme-icon-moon,
+html[data-theme="dark"] .review-screen .theme-icon-sun { display:none; }
+html[data-theme="dark"] .review-screen .theme-icon-moon { display:block; }
+.review-screen .theme-toggle:hover { border-color:#f97315; background:#f9731522; }
+.review-screen .theme-toggle:focus-visible { outline:3px solid #f97315; outline-offset:3px; }
+.review-screen .review-card :is(label,legend,input,textarea,select,button),
+.review-screen .review-card > p { font-size:1rem; line-height:1.5; }
+.review-screen .review-card :is(small,.field-help,.review-field-error) { font-size:.9375rem; }
+html:not([data-theme="dark"]) .review-screen .review-form :is(input[type="text"],textarea,select) {
+  color:#23372b; background:#fff; border:1px solid #75867a;
+}
+html:not([data-theme="dark"]) .review-screen .review-form ::placeholder { color:#526458; opacity:1; }
+html:not([data-theme="dark"]) .review-screen .review-form fieldset { border-color:#99a69d; }

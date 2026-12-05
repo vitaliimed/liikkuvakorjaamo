@@ -66,6 +66,9 @@ type Agreement struct {
 }
 
 type Job struct {
+ SiteClientStatus string `json:"site_client_status,omitempty"`
+	CalendarRecipient string `json:"-"`
+ Attribution map[string]string `json:"attribution,omitempty" firestore:"Attribution,omitempty"`
 	Outcome string `json:"outcome,omitempty"`
 
 	Agreed          *Agreement `json:"agreed,omitempty"`

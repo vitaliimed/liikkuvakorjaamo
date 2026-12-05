@@ -135,7 +135,8 @@ func (h LeadHandler) handleAsyncSubmit(ctx context.Context, lead Lead) (bool, er
 
 func buildLeadFromRequest(cfg Config, r *http.Request, lang string) Lead {
 	return Lead{
-		Site:           liikkuvaDomain,
+		Attribution: leadAttribution(r),
+        Site:           liikkuvaDomain,
 		SubmissionID:   liikkuvaSubmissionID(),
 		Name:           strings.TrimSpace(r.FormValue("name")),
 		Phone:          normalizePhone(strings.TrimSpace(r.FormValue("phone"))),
@@ -222,7 +223,7 @@ func processLeadFromRecord(ctx context.Context, cfg Config, leadID string) error
 		}
 	}
 
-	if !coreAlreadyDone && record.SheetsStatus != "success" {
+	if !coreAlreadyDone && record.SheetsStatus != "success" && len(os.Getenv("LIIKKUVA_SHEETS_READ_KEY")) < 32 {
 		if err := sendLeadToGoogleAppsScript(cfg, record.Lead); err != nil {
 			processingErrs = append(processingErrs, "apps_script: "+err.Error())
 			_ = markSheetsStatus(ctx, cfg, leadID, "failed", err.Error())
@@ -534,4 +535,13 @@ func thankYouRedirectByLanguage(lang string) string {
 		return "/thank-you-fi"
 	}
 	return "/thank-you-en"
+}
+
+func leadAttribution(r *http.Request) map[string]string {
+    fields:=map[string]string{}
+    for _,key:=range []string{"landing_page","form_page","referer","service_type","utm_source","utm_medium","utm_campaign","utm_content","utm_term","gclid","gbraid","wbraid","fbclid"} {
+        value:=[]rune(strings.TrimSpace(r.FormValue(key)))
+        if len(value)>0 && len(value)<=300 {fields[key]=string(value)}
+    }
+    return fields
 }

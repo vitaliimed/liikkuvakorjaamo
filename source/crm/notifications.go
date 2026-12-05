@@ -19,6 +19,7 @@ import (
 )
 
 type Notice struct {
+	Calendar *calendarNotice `json:"-"`
 	Appointment string    `json:"-"`
 	Expires     time.Time `json:"-"`
 
@@ -144,9 +145,9 @@ func (s *Server) sendPending(ctx context.Context) (int, int, error) {
 			}
 		}
 		chat := ""
-		if n.Target == "owner" {
+		if n.Calendar == nil && n.Target == "owner" {
 			chat = os.Getenv("CRM_OWNER_TELEGRAM_ID")
-		} else {
+		} else if n.Calendar == nil {
 			ud, err := s.Collection("users").Doc(n.Target).Get(ctx)
 			var u User
 			if err == nil && ud.DataTo(&u) == nil && u.Active {
@@ -159,7 +160,11 @@ func (s *Server) sendPending(ctx context.Context) (int, int, error) {
 				return sent, failed, errors.New("Некорректная клавиатура уведомления")
 			}
 		}
-		e = telegramKeyboard(ctx, chat, n.Text, keyboard)
+		if n.Calendar != nil {
+			e = n.Calendar.send(n.Created)
+		} else {
+			e = telegramKeyboard(ctx, chat, n.Text, keyboard)
+		}
 		if e == nil {
 			n.Status = "sent"
 			n.Sent = time.Now()
@@ -257,6 +262,17 @@ func (s *Server) bot(w http.ResponseWriter, r *http.Request) {
 	if ds[0].DataTo(&u) != nil || !u.Active {
 		write(w, 200, map[string]bool{"ok": true})
 		return
+	}
+	if parts := strings.Fields(update.Message.Text); len(parts)==2 && parts[0]=="/approve" && u.Manager() && ledgerKey.MatchString(parts[1]) {
+		doc,err:=s.Collection("mechanic_reports").Doc(parts[1]).Get(r.Context())
+		var report MechanicReport
+		if err!=nil || doc.DataTo(&report)!=nil {fail(w,503,"Отчёт недоступен");return}
+		err=s.reviewMechanicReport(r.Context(),u,Job{ID:report.JobID},ReviewReportRequest{ID:report.ID,Decision:"approve"},true)
+		if err!=nil {
+            if status.Code(err)==codes.Unavailable || status.Code(err)==codes.DeadlineExceeded {fail(w,503,"CRM недоступна");return}
+            _=telegram(r.Context(),actor,"Проверка отчёта требует действия в CRM: "+s.URL+"/crm/?job="+report.JobID)
+        }
+        write(w,200,map[string]bool{"ok":true});return
 	}
 	if e = s.handleBotReport(r.Context(), u, update.ID, strings.TrimSpace(update.Message.Text)); e != nil {
 		fail(w, 503, "Не удалось сохранить ответ; повторите позже")

@@ -87,5 +87,11 @@ func (s *Server) whatsappWebhook(w http.ResponseWriter, r *http.Request) {
 		PhoneNumberID:  strings.TrimSpace(os.Getenv("WHATSAPP_PHONE_NUMBER_ID")),
 		BusinessNumber: strings.TrimSpace(os.Getenv("WHATSAPP_BUSINESS_NUMBER")),
 	}
-	whatsappWebhookHTTP(config, os.Getenv("WHATSAPP_VERIFY_TOKEN"), s.IngestWhatsApp).ServeHTTP(w, r)
+	whatsappWebhookHTTP(config, os.Getenv("WHATSAPP_VERIFY_TOKEN"), func(ctx context.Context, primary WhatsAppConfig, body []byte, signature string) error {
+		var second *WhatsAppConfig
+		if id := strings.TrimSpace(os.Getenv("LIIKKUVA_WHATSAPP_PHONE_NUMBER_ID")); id != "" {
+			second = &WhatsAppConfig{PhoneNumberID: id, WABAID: strings.TrimSpace(os.Getenv("LIIKKUVA_WHATSAPP_WABA_ID")), BusinessNumber: "+358408702429"}
+		}
+		return s.ingestAccounts(ctx, primary, body, signature, second)
+	}).ServeHTTP(w, r)
 }

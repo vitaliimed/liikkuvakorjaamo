@@ -925,6 +925,9 @@ func (s *Server) mutate(ctx context.Context, id string, a Action, u User) (Job, 
 			if d.DataTo(&m) != nil || !m.Active || m.Role != "mechanic" {
 				return errors.New("Выберите активного механика")
 			}
+			if a.Kind == "confirm" {
+				n.CalendarRecipient = m.Email
+			}
 			if e := CheckAvailability(m, n, a.Kind != "assign" && a.Kind != "reassign"); e != nil {
 				return e
 			}
@@ -971,6 +974,23 @@ func (s *Server) mutate(ctx context.Context, id string, a Action, u User) (Job, 
 			m := Message{ID: mr.ID, JobID: id, VehicleID: vehicleID(n), Source: a.Channel, Author: u.ID, At: now, Original: a.Text, Direction: a.Direction, Status: "recorded"}
 			if e := tx.Create(mr, m); e != nil {
 				return e
+			}
+		}
+		var invite *calendarNotice
+		if a.Kind == "confirm" && validAddress(n.CalendarRecipient) {
+			invite = visitInvitation(n, "REQUEST", n.Revision)
+		} else if j.Status == "scheduled" && (a.Kind == "reschedule" || a.Kind == "cancel" || a.Kind == "reassign") && validAddress(j.CalendarRecipient) {
+			invite = visitInvitation(j, "CANCEL", n.Revision)
+			n.CalendarRecipient = ""
+		}
+		if invite != nil {
+			ref := s.Collection("outbox").Doc(fmt.Sprintf("%s-%d-calendar", id, n.Revision))
+			notice := Notice{Calendar: invite, Job: id, Target: invite.To, Created: now, Status: "pending"}
+			if invite.Method == "REQUEST" {
+				notice.Appointment = appointmentFingerprint(n)
+			}
+			if err := tx.Create(ref, notice); err != nil {
+				return err
 			}
 		}
 		if e := tx.Set(ref, n); e != nil {

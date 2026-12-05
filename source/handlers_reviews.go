@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+ "mime"
+ "io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -68,7 +70,14 @@ func (h *ReviewHandler) show(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ReviewHandler) submit(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, 21<<20)
+ mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+ var parseErr error
+ if mediaType == "multipart/form-data" {
+  parseErr = r.ParseMultipartForm(1<<20)
+  if r.MultipartForm != nil { defer r.MultipartForm.RemoveAll() }
+ } else { parseErr = r.ParseForm() }
+ if parseErr != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
 	}
@@ -116,7 +125,32 @@ func (h *ReviewHandler) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := createReviewRecord(r.Context(), h.cfg, ReviewRecord{
+	photoURL := ""
+ if mediaType == "multipart/form-data" && len(r.MultipartForm.File["photo"]) > 0 {
+  file, header, err := r.FormFile("photo")
+  if err != nil { http.Error(w,"Invalid photo",400);return }
+  defer file.Close()
+  var prefix [512]byte
+  n, _ := io.ReadFull(file,prefix[:])
+  kind := http.DetectContentType(prefix[:n])
+  _, seekErr := file.Seek(0,0)
+  if seekErr != nil || header.Size > 20<<20 || (kind!="image/jpeg" && kind!="image/png" && kind!="image/webp") {
+   data.Errors["photo"]="JPG, PNG, WebP · max 20 MB"
+   h.render(w,r,data,400);return
+  }
+  exists, err := reviewExists(r.Context(),h.cfg,leadID)
+  if err!=nil {http.Error(w,"Review storage unavailable",503);return}
+  if exists {data.AlreadySubmitted=true;h.render(w,r,data,409);return}
+  var code int
+  photoURL, code, err = storeReviewImage(r.Context(),h.cfg,file)
+  if err != nil {
+   data.Errors["photo"]="Photo upload failed. Try another image."
+   if lang=="fi" {data.Errors["photo"]="Kuvan lataaminen epäonnistui. Kokeile toista kuvaa."}
+   h.render(w,r,data,code);return
+  }
+ }
+ err := createReviewRecord(r.Context(), h.cfg, ReviewRecord{
+		PhotoURL: photoURL,
 		LeadID:         leadID,
 		Name:           displayName,
 		Rating:         rating,

@@ -216,6 +216,17 @@ class Updater:
         self.project_number = self.gc('projects', 'describe', self.project, '--format=value(projectNumber)').stdout.strip()
         self.runtime_account = self.snapshot['spec']['template']['spec'].get('serviceAccountName') or self.project_number + '-compute@developer.gserviceaccount.com'
         self.updates = {'SITE_URL': DOMAIN}
+        # Optional Meta identifiers are applied to the same candidate revision.
+        wa_keys = ('WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_WABA_ID',
+                   'LIIKKUVA_WHATSAPP_PHONE_NUMBER_ID', 'LIIKKUVA_WHATSAPP_WABA_ID')
+        wa_ids = {key: os.environ.get(key, '').strip() for key in wa_keys}
+        if any(wa_ids.values()):
+            if not all(value.isascii() and value.isdigit() for value in wa_ids.values()):
+                raise UpdateError('Для двух номеров WhatsApp укажите четыре числовых ID из Meta.')
+            if wa_ids[wa_keys[0]] == wa_ids[wa_keys[2]]:
+                raise UpdateError('Для брендов нужны разные Phone Number ID.')
+            self.updates.update(wa_ids)
+            self.updates['WHATSAPP_BUSINESS_NUMBER'] = '+358413606032'
         if not self.entries.get('ADMIN_RECOVERY_EMAIL', {}).get('value'):
             self.updates['ADMIN_RECOVERY_EMAIL'] = 'medynikv@gmail.com'
         if not self.entries.get('FIRESTORE_PROJECT_ID', {}).get('value'):
@@ -554,6 +565,10 @@ class Updater:
                                                  timeout=min(12, max(0.1, deadline - time.monotonic())))
                         if self.health_matches(body, revision):
                             for path, marker in [('/admin', 'Войти в кабинет'),
+                                                 ('/palvelualue', 'class="container service-detail"'),
+                                                 ('/hinnasto', 'id="leadForm"'),
+                                                 ('/vikadiagnostiikka', 'id="footerLeadFormMount"'),
+                                                 ('/static/js/landing-v2.js?v=1', 'exitOffer'),
                                                  ('/static/css/hero-form-ux.css?v=20261112-fix1', '.hero .hero-layout'),
                                                  ('/static/js/theme.js?v=20261114-toggle1', '__liikkuvaThemeInitialized')]:
                                 page = self.endpoint(url + path, identity_token=token)
@@ -656,6 +671,7 @@ def parse_args(argv=None):
     p.add_argument('--check-timeout', type=int, default=150, help='Maximum seconds to wait for revision routing (30–600)')
     p.add_argument('--set-password', action='store_true', help='Set an owner password after deployment')
     p.add_argument('--password-only', action='store_true', help='Set a password without deploying')
+    p.add_argument('--configure-sheet-pull', action='store_true', help='Enable CRM to Sheets pull with a separate private credential')
     p.add_argument('--configure-email', action='store_true', help='Configure SMTP using hidden credential prompts')
     p.add_argument('--configure-telegram', action='store_true', help='Configure an existing Telegram bot using hidden credential prompts')
     p.add_argument('--check-integrations', action='store_true', help='Read configuration status without changing cloud resources')
@@ -685,6 +701,13 @@ def main(argv=None):
     if args.check_integrations:
         updater.integration_report()
         return
+    if args.configure_sheet_pull:
+        if args.resume or args.preview_only or args.password_only:
+            raise UpdateError('Настройка таблицы применяется при обычной публикации.')
+        key = getpass.getpass('Введите SHEETS_READ_KEY из свойств Apps Script (скрытый ввод): ').strip()
+        if len(key) < 32 or not key.isascii():
+            raise UpdateError('Нужен отдельный случайный ключ минимум из 32 ASCII символов.')
+        updater.save_secret('LIIKKUVA_SHEETS_READ_KEY', key)
     updater.prepare_storage()
     if args.configure_email:
         updater.configure_email()

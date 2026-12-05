@@ -68,3 +68,25 @@ button.primary:hover{background:#ff8b32;border-color:#ff8b32}
 #search{display:flex;gap:8px;align-items:center;flex:1}#search input{min-width:130px}#search button{white-space:nowrap}@media(max-width:720px){.topbar{height:auto;flex-wrap:wrap}#search{flex-wrap:wrap}#search input{flex:1}}
 
 .check{display:flex;gap:10px;align-items:center;margin:16px 0}.check input{width:auto;margin:0}fieldset{border:0;padding:0;margin:14px 0;min-width:0}[hidden]{display:none!important}.payment-item{padding:12px 0;border-bottom:1px solid var(--line)}
+
+@media(max-width:720px){
+  .sidebar .nav{display:flex;flex-flow:row nowrap;overflow-x:auto;max-width:100%;gap:6px;padding:4px;scroll-padding:4px}
+  .sidebar .nav button{flex:0 0 auto;min-height:44px}
+  .topbar #search{width:100%;flex-basis:100%}
+  #search input,dialog input,dialog select,dialog textarea{font-size:16px}
+  dialog{width:calc(100% - 16px);max-width:100%;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+  dialog button,.topbar button,.wa-message button{min-height:44px}
+  .wa-message-head,.wa-badges{flex-wrap:wrap}
+  .wa-body,.emailitem{overflow-wrap:anywhere}
+  .shiftrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shiftrow strong{grid-column:1/-1}
+}
+
+@media(max-width:720px){
+ .pending-report{width:100%;margin:12px 0;min-height:48px}
+ .stepbar{display:flex;overflow-x:auto;max-width:100%;gap:6px}
+ .stepbar>*{flex:none}
+ .formgrid{grid-template-columns:minmax(0,1fr)}
+ .panel,.formgrid>*{min-width:0;overflow-wrap:anywhere}
+ dialog button[data-review]{width:100%}
+}
